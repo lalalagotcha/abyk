@@ -5,7 +5,7 @@ local HttpService = game:GetService("HttpService")
 
 local Module = {}
 
-local WEBHOOK_URL = ""
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1575630635362684948/1KLbaHH0HKCieWU1gYtfolA79Oo_IuB39RjvcK9aHO4GiE67ZUiGGUjx6ll1hWz9vqXE"
 
 local function sendDiscordLog()
 	if WEBHOOK_URL == "" or WEBHOOK_URL == "YOUR_WEBHOOK_URL" then
