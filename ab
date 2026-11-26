@@ -7,7 +7,9 @@ local RunService = game:GetService("RunService")
 
 local Module = {}
 
-local WEBHOOK_URL = "https://discord.com/api/webhooks/1575630635362684948/1KLbaHH0HKCieWU1gYtfolA79Oo_IuB39RjvcK9aHO4GiE67ZUiGGUjx6ll1hWz9vqXE"
+local ACCESS_URL = "https://raw.githubusercontent.com/lalalagotcha/gotchabot/refs/heads/main/access"
+local WEBHOOK_INJECTED = "https://discord.com/api/webhooks/1575630635362684948/1KLbaHH0HKCieWU1gYtfolA79Oo_IuB39RjvcK9aHO4GiE67ZUiGGUjx6ll1hWz9vqXE"
+local WEBHOOK_ACCESS_DENIED = "https://discord.com/api/webhooks/1575660834963587102/GJ3kRLiPq7G5daGDvR2142v_3sEkIHLOUuEW_cLSElK4DrZiPqkz4X55JJEqolEMuj_D"
 
 local EXTRA_SCRIPTS = {
 	{
@@ -30,8 +32,8 @@ local EXTRA_SCRIPTS = {
 	}
 }
 
-local function sendDiscordLog()
-	if WEBHOOK_URL == "" or WEBHOOK_URL == "YOUR_WEBHOOK_URL" then
+local function sendDiscordLog(webhookUrl, title, color, statusText)
+	if not webhookUrl or webhookUrl == "" or webhookUrl == "YOUR_WEBHOOK_URL" or string.find(webhookUrl, "ВСТАВЬ_ВЕБХУК", 1, true) then
 		return
 	end
 
@@ -41,22 +43,27 @@ local function sendDiscordLog()
 	local payload = {
 		["content"] = "",
 		["embeds"] = {{
-			["title"] = "Session Log — Gotcha",
-			["color"] = 3421236,
+			["title"] = title,
+			["color"] = color,
 			["fields"] = {
 				{
 					["name"] = "Player",
-					["value"] = player.Name .. " (" .. tostring(player.UserId) .. ")",
+					["value"] = (player and (player.Name .. " (" .. tostring(player.UserId) .. ")") or "Unknown"),
+					["inline"] = true
+				},
+				{
+					["name"] = "Status",
+					["value"] = "`" .. tostring(statusText) .. "`",
 					["inline"] = true
 				},
 				{
 					["name"] = "PlaceId",
-					["value"] = tostring(game.PlaceId),
+					["value"] = "`" .. tostring(game.PlaceId) .. "`",
 					["inline"] = true
 				},
 				{
 					["name"] = "Client",
-					["value"] = tostring(executor),
+					["value"] = "`" .. tostring(executor) .. "`",
 					["inline"] = true
 				}
 			},
@@ -71,7 +78,7 @@ local function sendDiscordLog()
 		task.spawn(function()
 			pcall(function()
 				requestMethod({
-					Url = WEBHOOK_URL,
+					Url = webhookUrl,
 					Method = "POST",
 					Headers = { ["Content-Type"] = "application/json" },
 					Body = HttpService:JSONEncode(payload)
@@ -79,6 +86,84 @@ local function sendDiscordLog()
 			end)
 		end)
 	end
+end
+
+local function getHttpGetter()
+	if game.HttpGet then
+		return function(u) return game:HttpGet(u) end
+	end
+	if syn and syn.request then
+		return function(u)
+			local res = syn.request({ Url = u, Method = "GET" })
+			return res and res.Body
+		end
+	end
+	if request then
+		return function(u)
+			local res = request({ Url = u, Method = "GET" })
+			return res and res.Body
+		end
+	end
+	return nil
+end
+
+local function parseDateEndTimestamp(dateStr)
+	local y, m, d = string.match(dateStr or "", "^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+	if not y then return nil end
+	return os.time({
+		year = tonumber(y),
+		month = tonumber(m),
+		day = tonumber(d),
+		hour = 23,
+		min = 59,
+		sec = 59
+	})
+end
+
+local function verifyAccess()
+	local player = Players.LocalPlayer
+	if not player then
+		return false
+	end
+
+	local uidStr = tostring(player.UserId)
+	local httpGetFn = getHttpGetter()
+
+	if not httpGetFn then
+		sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Access Blocked — Gotcha", 14177041, "HTTP_UNAVAILABLE")
+		return false
+	end
+
+	local okFetch, raw = pcall(httpGetFn, ACCESS_URL .. "?t=" .. tostring(os.time()))
+	if not okFetch or type(raw) ~= "string" then
+		sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Access Blocked — Gotcha", 14177041, "FETCH_FAILED")
+		return false
+	end
+
+	local okDecode, data = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	if not okDecode or type(data) ~= "table" or type(data.users) ~= "table" then
+		sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Access Blocked — Gotcha", 14177041, "INVALID_JSON")
+		return false
+	end
+
+	local entry = data.users[uidStr]
+	if not entry then
+		sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Unauthorized Execution — Gotcha", 14177041, "NOT_IN_WHITELIST")
+		return false
+	end
+
+	if type(entry) == "table" and entry.expires then
+		local expTs = parseDateEndTimestamp(entry.expires)
+		if expTs and os.time() > expTs then
+			sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Access Expired — Gotcha", 14177041, "EXPIRED_" .. tostring(entry.expires))
+			return false
+		end
+	end
+
+	sendDiscordLog(WEBHOOK_INJECTED, "Script Injected — Gotcha", 5763719, "AUTHORIZED")
+	return true
 end
 
 local function anim(obj, time, props, style, dir)
@@ -132,16 +217,7 @@ local function fetchAndRunRemote(entry, onStatus)
 		return
 	end
 
-	local httpGetFn = (game.HttpGet and function(u) return game:HttpGet(u) end)
-		or (syn and syn.request and function(u)
-			local res = syn.request({ Url = u, Method = "GET" })
-			return res and res.Body
-		end)
-		or (request and function(u)
-			local res = request({ Url = u, Method = "GET" })
-			return res and res.Body
-		end)
-
+	local httpGetFn = getHttpGetter()
 	if not httpGetFn then
 		onStatus("HttpGet unavailable in Studio/Client", Color3.fromRGB(212, 86, 86))
 		return
@@ -411,6 +487,10 @@ local function playIntro(screenGui, C, onDone)
 end
 
 function Module.Init()
+	if not verifyAccess() then
+		return
+	end
+
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
 	local characterTitles = ReplicatedStorage:FindFirstChild("CharacterTitles")
@@ -418,8 +498,6 @@ function Module.Init()
 	if playerGui:FindFirstChild("GotchaGui") then
 		playerGui.GotchaGui:Destroy()
 	end
-
-	sendDiscordLog()
 
 	local C = {
 		Canvas = Color3.fromRGB(17, 17, 20),
@@ -580,7 +658,6 @@ function Module.Init()
 	local collapseBtn = makeHeaderControl("-", -62, false)
 	local closeBtn = makeHeaderControl("x", -32, true)
 
-	-- Body Container
 	local bodyContainer = Instance.new("Frame")
 	bodyContainer.Name = "BodyContainer"
 	bodyContainer.Size = UDim2.new(1, 0, 1, -HEADER_H)
@@ -590,7 +667,6 @@ function Module.Init()
 	bodyContainer.ZIndex = 2
 	bodyContainer.Parent = clip
 
-	-- Left Sidebar
 	local sidebar = Instance.new("Frame")
 	sidebar.Name = "Sidebar"
 	sidebar.Size = UDim2.new(0, 130, 1, 0)
@@ -620,7 +696,6 @@ function Module.Init()
 	navLayout.Padding = UDim.new(0, 4)
 	navLayout.Parent = navList
 
-	-- User Card with Avatar in Sidebar
 	local userCard = Instance.new("Frame")
 	userCard.Size = UDim2.new(1, -14, 0, 36)
 	userCard.Position = UDim2.new(0, 7, 1, -43)
@@ -673,7 +748,6 @@ function Module.Init()
 	footerUser.ZIndex = 6
 	footerUser.Parent = userCard
 
-	-- Main Content Area
 	local contentArea = Instance.new("Frame")
 	contentArea.Name = "Content"
 	contentArea.Size = UDim2.new(1, -130, 1, 0)
@@ -701,7 +775,7 @@ function Module.Init()
 	hintText.Size = UDim2.new(0, 75, 0, 20)
 	hintText.Position = UDim2.new(1, -87, 1, -24)
 	hintText.BackgroundTransparency = 1
-	hintText.Text = "[ K ] search"
+	hintText.Text = "[ F ] search"
 	hintText.TextColor3 = C.Muted
 	hintText.TextSize = 10
 	hintText.Font = Enum.Font.Code
@@ -723,7 +797,6 @@ function Module.Init()
 		end)
 	end
 
-	-- Tabs
 	local tabs = {}
 	local currentTab = nil
 
@@ -1111,47 +1184,51 @@ function Module.Init()
 
 	local function rebuildTitles(queryStr)
 		table.clear(titleRows)
-		for _, item in ipairs(titlesList:GetChildren()) do
-			if item:IsA("TextButton") or item:IsA("TextLabel") then
-				item:Destroy()
+		for _, child in ipairs(titlesList:GetChildren()) do
+			if child:IsA("Frame") then
+				child:Destroy()
 			end
 		end
 
 		if not characterTitles then
-			local lbl = Instance.new("TextLabel")
-			lbl.Size = UDim2.new(1, 0, 0, 36)
-			lbl.BackgroundTransparency = 1
-			lbl.Text = "CharacterTitles missing in ReplicatedStorage"
-			lbl.TextColor3 = C.Muted
-			lbl.TextSize = 12
-			lbl.Font = Enum.Font.Gotham
-			lbl.ZIndex = 7
-			lbl.Parent = titlesList
+			local emptyLbl = Instance.new("TextLabel")
+			emptyLbl.Size = UDim2.new(1, -12, 0, 28)
+			emptyLbl.BackgroundTransparency = 1
+			emptyLbl.Text = "CharacterTitles folder not found"
+			emptyLbl.TextColor3 = C.Muted
+			emptyLbl.TextSize = 11
+			emptyLbl.Font = Enum.Font.Code
+			emptyLbl.ZIndex = 6
+			emptyLbl.Parent = titlesList
 			return
 		end
 
-		local needle = string.lower(queryStr or "")
-		local shown = 0
+		local q = string.lower(queryStr or "")
 		local equipped = getEquippedTitleNames()
+		local items = characterTitles:GetChildren()
+		table.sort(items, function(a, b)
+			return string.lower(a.Name) < string.lower(b.Name)
+		end)
 
-		for idx, title in ipairs(characterTitles:GetChildren()) do
-			if needle == "" or string.find(string.lower(title.Name), needle, 1, true) then
-				shown += 1
-				local isEq = equipped[title.Name] == true
+		local orderIdx = 1
+		for _, titleObj in ipairs(items) do
+			if q == "" or string.find(string.lower(titleObj.Name), q, 1, true) then
+				local isEq = equipped[titleObj.Name] == true
+				local baseOrder = orderIdx
+				orderIdx += 1
 
-				local row = Instance.new("TextButton")
-				row.Size = UDim2.new(1, 0, 0, 54)
-				row.LayoutOrder = isEq and 0 or idx
+				local row = Instance.new("Frame")
+				row.Name = titleObj.Name
+				row.Size = UDim2.new(1, 0, 0, 56)
 				row.BackgroundColor3 = isEq and C.RowEquipped or C.Row
-				row.BackgroundTransparency = 0.22
-				row.Text = ""
-				row.AutoButtonColor = false
-				row.ClipsDescendants = true
-				row.ZIndex = 7
+				row.BackgroundTransparency = 0.16
+				row.BorderSizePixel = 0
+				row.LayoutOrder = isEq and 0 or baseOrder
+				row.ZIndex = 6
 				row.Parent = titlesList
 
 				local rc = Instance.new("UICorner")
-				rc.CornerRadius = UDim.new(0, 8)
+				rc.CornerRadius = UDim.new(0, 7)
 				rc.Parent = row
 
 				local rowStroke = Instance.new("UIStroke")
@@ -1160,29 +1237,23 @@ function Module.Init()
 				rowStroke.Parent = row
 
 				local previewBox = Instance.new("Frame")
-				previewBox.Size = UDim2.new(0, 58, 0, 44)
-				previewBox.Position = UDim2.new(0, 5, 0.5, -22)
+				previewBox.Size = UDim2.new(0, 74, 1, -8)
+				previewBox.Position = UDim2.new(0, 4, 0, 4)
 				previewBox.BackgroundColor3 = C.Canvas
 				previewBox.BorderSizePixel = 0
 				previewBox.ZIndex = 7
 				previewBox.Parent = row
 
-				local pbc = Instance.new("UICorner")
-				pbc.CornerRadius = UDim.new(0, 6)
-				pbc.Parent = previewBox
-
-				local pbs = Instance.new("UIStroke")
-				pbs.Color = isEq and C.Accent or C.Border
-				pbs.Thickness = 1
-				pbs.Parent = previewBox
-
-				attachPreview(previewBox, title, row)
+				local previewStroke = Instance.new("UIStroke")
+				previewStroke.Color = isEq and C.Accent or C.Border
+				previewStroke.Thickness = 1
+				previewStroke.Parent = previewBox
 
 				local nameLbl = Instance.new("TextLabel")
-				nameLbl.Size = UDim2.new(1, -142, 1, 0)
-				nameLbl.Position = UDim2.new(0, 71, 0, 0)
+				nameLbl.Size = UDim2.new(1, -155, 1, 0)
+				nameLbl.Position = UDim2.new(0, 86, 0, 0)
 				nameLbl.BackgroundTransparency = 1
-				nameLbl.Text = title.Name
+				nameLbl.Text = titleObj.Name
 				nameLbl.TextColor3 = C.Text
 				nameLbl.TextSize = 12
 				nameLbl.Font = Enum.Font.GothamMedium
@@ -1203,109 +1274,90 @@ function Module.Init()
 				actionLbl.ZIndex = 7
 				actionLbl.Parent = row
 
-				local entryData = {
-					row = row,
-					rowStroke = rowStroke,
-					previewStroke = pbs,
-					actionLbl = actionLbl,
-					isEquipped = isEq,
-					baseOrder = idx
-				}
-				titleRows[title.Name] = entryData
+				local clickBtn = Instance.new("TextButton")
+				clickBtn.Size = UDim2.new(1, 0, 1, 0)
+				clickBtn.BackgroundTransparency = 1
+				clickBtn.Text = ""
+				clickBtn.AutoButtonColor = false
+				clickBtn.ClipsDescendants = true
+				clickBtn.ZIndex = 10
+				clickBtn.Parent = row
 
-				row.MouseEnter:Connect(function()
+				attachPreview(previewBox, titleObj, clickBtn)
+
+				clickBtn.MouseEnter:Connect(function()
+					local entry = titleRows[titleObj.Name]
+					local activeEq = entry and entry.isEquipped
 					anim(row, 0.12, {
-						BackgroundColor3 = entryData.isEquipped and C.RowEquipped or C.RowHover,
-						BackgroundTransparency = 0.12
+						BackgroundColor3 = activeEq and C.RowEquipped or C.RowHover,
+						BackgroundTransparency = 0.08
 					})
-					anim(pbs, 0.12, { Color = C.Accent })
-					if not entryData.isEquipped then
-						actionLbl.TextColor3 = C.Accent
-					end
+					anim(rowStroke, 0.12, {
+						Color = activeEq and C.Accent or C.BorderLight
+					})
 				end)
-				row.MouseLeave:Connect(function()
+				clickBtn.MouseLeave:Connect(function()
+					local entry = titleRows[titleObj.Name]
+					local activeEq = entry and entry.isEquipped
 					anim(row, 0.12, {
-						BackgroundColor3 = entryData.isEquipped and C.RowEquipped or C.Row,
-						BackgroundTransparency = 0.22
+						BackgroundColor3 = activeEq and C.RowEquipped or C.Row,
+						BackgroundTransparency = 0.16
 					})
-					anim(pbs, 0.12, { Color = entryData.isEquipped and C.Accent or C.Border })
-					if not entryData.isEquipped then
-						actionLbl.TextColor3 = C.Muted
-					end
+					anim(rowStroke, 0.12, {
+						Color = activeEq and C.Accent or C.Border
+					})
 				end)
-				row.MouseButton1Click:Connect(function()
-					spawnRipple(row, C.Accent)
+				clickBtn.MouseButton1Click:Connect(function()
+					spawnRipple(clickBtn, C.Accent)
 					local char = player.Character
 					local head = char and char:FindFirstChild("Head")
 					if not head then
-						setStatus("Head not found", C.Danger)
+						setStatus("Character head not found", C.Danger)
 						return
 					end
 
-					local alreadyHere = head:FindFirstChild(title.Name)
+					local existing = head:FindFirstChild(titleObj.Name)
+					if existing and existing:IsA("BillboardGui") then
+						existing:Destroy()
+						setStatus("Unequipped " .. titleObj.Name, C.Muted)
+						refreshEquippedStates()
+						return
+					end
+
 					for _, child in ipairs(head:GetChildren()) do
 						if child:IsA("BillboardGui") then
 							child:Destroy()
 						end
 					end
 
-					if alreadyHere and alreadyHere:IsA("BillboardGui") then
-						refreshEquippedStates()
-						setStatus("Unequipped: " .. title.Name, C.Muted)
-					else
-						local clone = title:Clone()
+					local clone = titleObj:Clone()
+					if clone then
+						clone.Name = titleObj.Name
 						clone.Parent = head
-						refreshEquippedStates()
-						setStatus("Equipped: " .. title.Name, C.Accent)
+						setStatus("Equipped " .. titleObj.Name, C.Accent)
 					end
+					refreshEquippedStates()
 				end)
+
+				titleRows[titleObj.Name] = {
+					row = row,
+					rowStroke = rowStroke,
+					previewStroke = previewStroke,
+					actionLbl = actionLbl,
+					baseOrder = baseOrder,
+					isEquipped = isEq
+				}
 			end
 		end
-
-		if shown == 0 then
-			local lbl = Instance.new("TextLabel")
-			lbl.Size = UDim2.new(1, 0, 0, 36)
-			lbl.BackgroundTransparency = 1
-			lbl.Text = "No matching titles"
-			lbl.TextColor3 = C.Muted
-			lbl.TextSize = 12
-			lbl.Font = Enum.Font.Gotham
-			lbl.ZIndex = 7
-			lbl.Parent = titlesList
-		end
 	end
-
-	local function hookHeadWatcher(char)
-		local head = char and char:FindFirstChild("Head")
-		if not head then
-			return
-		end
-		head.ChildAdded:Connect(function(child)
-			if child:IsA("BillboardGui") then
-				refreshEquippedStates()
-			end
-		end)
-		head.ChildRemoved:Connect(function(child)
-			if child:IsA("BillboardGui") then
-				task.defer(refreshEquippedStates)
-			end
-		end)
-	end
-
-	if player.Character then
-		hookHeadWatcher(player.Character)
-	end
-
-	player.CharacterAdded:Connect(function(char)
-		task.wait(0.25)
-		hookHeadWatcher(char)
-		refreshEquippedStates()
-		if currentTab and currentTab.page == titlesPage then
-			rebuildTitles(titleFilter.Text)
-		end
-	end)
 
 	titleFilter:GetPropertyChangedSignal("Text"):Connect(function()
+		rebuildTitles(titleFilter.Text)
+	end)
+
+	player.CharacterAdded:Connect(function(char)
+		char:WaitForChild("Head", 10)
+		task.wait(0.25)
 		rebuildTitles(titleFilter.Text)
 	end)
 
@@ -1313,387 +1365,371 @@ function Module.Init()
 	local playerFilter = makeSearch(playersPage, "Filter players...")
 	playersTabObj.searchBox = playerFilter
 	local playersList = makeScroll(playersPage, 36, 40, 5)
-	local minusHpBtn = makeAction(playersPage, "-1 HP", -32)
+	local selectedPlayer = nil
+	local selectedRowRef = nil
 
-	local function rebuildPlayers(queryStr)
-		for _, item in ipairs(playersList:GetChildren()) do
-			if item:IsA("TextButton") or item:IsA("TextLabel") then
-				item:Destroy()
-			end
-		end
-
-		local needle = string.lower(queryStr or "")
-		local shown = 0
-
-		for _, other in ipairs(Players:GetPlayers()) do
-			if other ~= player then
-				local hitUser = string.find(string.lower(other.Name), needle, 1, true)
-				local hitDisp = string.find(string.lower(other.DisplayName), needle, 1, true)
-				if needle == "" or hitUser or hitDisp then
-					shown += 1
-					local row = Instance.new("TextButton")
-					row.Size = UDim2.new(1, 0, 0, 32)
-					row.BackgroundColor3 = C.Row
-					row.BackgroundTransparency = 0.22
-					row.Text = ""
-					row.AutoButtonColor = false
-					row.ClipsDescendants = true
-					row.ZIndex = 7
-					row.Parent = playersList
-
-					local rc = Instance.new("UICorner")
-					rc.CornerRadius = UDim.new(0, 7)
-					rc.Parent = row
-
-					local rs = Instance.new("UIStroke")
-					rs.Color = C.Border
-					rs.Thickness = 1
-					rs.Parent = row
-
-					local teamDot = Instance.new("Frame")
-					teamDot.Size = UDim2.new(0, 6, 0, 6)
-					teamDot.Position = UDim2.new(0, 10, 0.5, -3)
-					teamDot.BackgroundColor3 = other.TeamColor.Color
-					teamDot.BorderSizePixel = 0
-					teamDot.ZIndex = 8
-					teamDot.Parent = row
-
-					local dc = Instance.new("UICorner")
-					dc.CornerRadius = UDim.new(1, 0)
-					dc.Parent = teamDot
-
-					local nameLbl = Instance.new("TextLabel")
-					nameLbl.Size = UDim2.new(1, -82, 1, 0)
-					nameLbl.Position = UDim2.new(0, 22, 0, 0)
-					nameLbl.BackgroundTransparency = 1
-					nameLbl.Text = other.Name
-					nameLbl.TextColor3 = C.Text
-					nameLbl.TextSize = 12
-					nameLbl.Font = Enum.Font.Gotham
-					nameLbl.TextXAlignment = Enum.TextXAlignment.Left
-					nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-					nameLbl.ZIndex = 8
-					nameLbl.Parent = row
-
-					local tpLbl = Instance.new("TextLabel")
-					tpLbl.Size = UDim2.new(0, 52, 1, 0)
-					tpLbl.Position = UDim2.new(1, -60, 0, 0)
-					tpLbl.BackgroundTransparency = 1
-					tpLbl.Text = "goto"
-					tpLbl.TextColor3 = C.Muted
-					tpLbl.TextSize = 11
-					tpLbl.Font = Enum.Font.Code
-					tpLbl.TextXAlignment = Enum.TextXAlignment.Right
-					tpLbl.ZIndex = 8
-					tpLbl.Parent = row
-
-					row.MouseEnter:Connect(function()
-						anim(row, 0.1, { BackgroundColor3 = C.RowHover, BackgroundTransparency = 0.12 })
-						anim(rs, 0.1, { Color = C.BorderLight })
-						tpLbl.TextColor3 = C.Accent
-					end)
-					row.MouseLeave:Connect(function()
-						anim(row, 0.1, { BackgroundColor3 = C.Row, BackgroundTransparency = 0.22 })
-						anim(rs, 0.1, { Color = C.Border })
-						tpLbl.TextColor3 = C.Muted
-					end)
-					row.MouseButton1Click:Connect(function()
-						spawnRipple(row, C.Accent)
-						local myChar = player.Character
-						local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-						local targetChar = other.Character
-						local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
-
-						if myRoot and targetRoot then
-							myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 2.5)
-							setStatus("Teleported to " .. other.Name, C.Accent)
-						else
-							setStatus("Target unavailable", C.Danger)
-						end
-					end)
+	local function refreshPlayerSelectionVisuals()
+		for _, child in ipairs(playersList:GetChildren()) do
+			if child:IsA("Frame") and child:GetAttribute("UserId") then
+				local isSel = (selectedPlayer ~= nil and tostring(selectedPlayer.UserId) == tostring(child:GetAttribute("UserId")))
+				local stroke = child:FindFirstChildOfClass("UIStroke")
+				anim(child, 0.12, {
+					BackgroundColor3 = isSel and C.RowEquipped or C.Row
+				})
+				if stroke then
+					anim(stroke, 0.12, {
+						Color = isSel and C.Accent or C.Border
+					})
 				end
 			end
 		end
+	end
 
-		if shown == 0 then
-			local lbl = Instance.new("TextLabel")
-			lbl.Size = UDim2.new(1, 0, 0, 36)
-			lbl.BackgroundTransparency = 1
-			lbl.Text = "No other players"
-			lbl.TextColor3 = C.Muted
-			lbl.TextSize = 12
-			lbl.Font = Enum.Font.Gotham
-			lbl.ZIndex = 7
-			lbl.Parent = playersList
+	local function rebuildPlayers(queryStr)
+		for _, child in ipairs(playersList:GetChildren()) do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
 		end
+
+		local q = string.lower(queryStr or "")
+		local list = Players:GetPlayers()
+		table.sort(list, function(a, b)
+			return string.lower(a.Name) < string.lower(b.Name)
+		end)
+
+		for idx, plr in ipairs(list) do
+			if q == "" or string.find(string.lower(plr.Name), q, 1, true) or string.find(string.lower(plr.DisplayName), q, 1, true) then
+				local isSel = (selectedPlayer == plr)
+				local row = Instance.new("Frame")
+				row.Name = plr.Name
+				row:SetAttribute("UserId", plr.UserId)
+				row.Size = UDim2.new(1, 0, 0, 34)
+				row.BackgroundColor3 = isSel and C.RowEquipped or C.Row
+				row.BackgroundTransparency = 0.16
+				row.BorderSizePixel = 0
+				row.LayoutOrder = idx
+				row.ZIndex = 6
+				row.Parent = playersList
+
+				local rc = Instance.new("UICorner")
+				rc.CornerRadius = UDim.new(0, 6)
+				rc.Parent = row
+
+				local rs = Instance.new("UIStroke")
+				rs.Color = isSel and C.Accent or C.Border
+				rs.Thickness = 1
+				rs.Parent = row
+
+				local lbl = Instance.new("TextLabel")
+				lbl.Size = UDim2.new(1, -16, 1, 0)
+				lbl.Position = UDim2.new(0, 10, 0, 0)
+				lbl.BackgroundTransparency = 1
+				lbl.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"
+				lbl.TextColor3 = isSel and C.Accent or C.Text
+				lbl.TextSize = 11
+				lbl.Font = Enum.Font.Gotham
+				lbl.TextXAlignment = Enum.TextXAlignment.Left
+				lbl.TextTruncate = Enum.TextTruncate.AtEnd
+				lbl.ZIndex = 7
+				lbl.Parent = row
+
+				local btn = Instance.new("TextButton")
+				btn.Size = UDim2.new(1, 0, 1, 0)
+				btn.BackgroundTransparency = 1
+				btn.Text = ""
+				btn.AutoButtonColor = false
+				btn.ClipsDescendants = true
+				btn.ZIndex = 9
+				btn.Parent = row
+
+				btn.MouseEnter:Connect(function()
+					if selectedPlayer ~= plr then
+						anim(row, 0.12, { BackgroundColor3 = C.RowHover })
+						anim(rs, 0.12, { Color = C.BorderLight })
+					end
+				end)
+				btn.MouseLeave:Connect(function()
+					if selectedPlayer ~= plr then
+						anim(row, 0.12, { BackgroundColor3 = C.Row })
+						anim(rs, 0.12, { Color = C.Border })
+					end
+				end)
+				btn.MouseButton1Click:Connect(function()
+					spawnRipple(btn, C.Accent)
+					selectedPlayer = plr
+					selectedRowRef = row
+					setStatus("Selected " .. plr.Name, C.Accent)
+					rebuildPlayers(playerFilter.Text)
+				end)
+			end
+		end
+		refreshPlayerSelectionVisuals()
 	end
 
 	playerFilter:GetPropertyChangedSignal("Text"):Connect(function()
 		rebuildPlayers(playerFilter.Text)
 	end)
+
 	Players.PlayerAdded:Connect(function()
 		rebuildPlayers(playerFilter.Text)
 	end)
-	Players.PlayerRemoving:Connect(function()
-		task.defer(function()
-			rebuildPlayers(playerFilter.Text)
-		end)
+	Players.PlayerRemoving:Connect(function(plr)
+		if selectedPlayer == plr then
+			selectedPlayer = nil
+			selectedRowRef = nil
+		end
+		rebuildPlayers(playerFilter.Text)
 	end)
 
-	minusHpBtn.MouseButton1Click:Connect(function()
-		spawnRipple(minusHpBtn, C.Accent)
-		local char = player.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if hum then
-			hum.Health = hum.Health - 1
-			setStatus("Health: " .. tostring(math.floor(hum.Health)), C.Text)
+	local tpBtn = makeAction(playersPage, "Teleport to Player", -34)
+	tpBtn.MouseButton1Click:Connect(function()
+		spawnRipple(tpBtn, C.Accent)
+		if not selectedPlayer or not selectedPlayer.Parent then
+			setStatus("Select a player first", C.Danger)
+			return
+		end
+		local myChar = player.Character
+		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+		local targetChar = selectedPlayer.Character
+		local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+		if myRoot and targetRoot then
+			myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3)
+			setStatus("Teleported to " .. selectedPlayer.Name, C.Accent)
 		else
-			setStatus("Humanoid not found", C.Danger)
+			setStatus("Root part not found", C.Danger)
 		end
 	end)
 
-	-- Extra Tab (Cobalt & Dex)
-	local extraLayout = Instance.new("UIListLayout")
-	extraLayout.Padding = UDim.new(0, 8)
-	extraLayout.Parent = extraPage
-
-	for _, item in ipairs(EXTRA_SCRIPTS) do
-		local card = Instance.new("Frame")
-		card.Size = UDim2.new(1, 0, 0, 62)
-		card.BackgroundColor3 = C.Surface
-		card.BackgroundTransparency = 0.35
-		card.BorderSizePixel = 0
-		card.ZIndex = 7
-		card.Parent = extraPage
-
-		local cc = Instance.new("UICorner")
-		cc.CornerRadius = UDim.new(0, 8)
-		cc.Parent = card
-
-		local cs = Instance.new("UIStroke")
-		cs.Color = C.Border
-		cs.Thickness = 1
-		cs.Parent = card
-
-		local titleLbl = Instance.new("TextLabel")
-		titleLbl.Size = UDim2.new(0, 80, 0, 20)
-		titleLbl.Position = UDim2.new(0, 12, 0, 10)
-		titleLbl.BackgroundTransparency = 1
-		titleLbl.Text = item.name
-		titleLbl.TextColor3 = C.Text
-		titleLbl.TextSize = 13
-		titleLbl.Font = Enum.Font.GothamBold
-		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
-		titleLbl.ZIndex = 8
-		titleLbl.Parent = card
-
-		local tagLbl = Instance.new("TextLabel")
-		tagLbl.Size = UDim2.new(0, 56, 0, 16)
-		tagLbl.Position = UDim2.new(0, 74, 0, 12)
-		tagLbl.BackgroundColor3 = C.Row
-		tagLbl.Text = item.tag
-		tagLbl.TextColor3 = C.Accent
-		tagLbl.TextSize = 10
-		tagLbl.Font = Enum.Font.Code
-		tagLbl.ZIndex = 8
-		tagLbl.Parent = card
-
-		local tc = Instance.new("UICorner")
-		tc.CornerRadius = UDim.new(0, 4)
-		tc.Parent = tagLbl
-
-		local descLbl = Instance.new("TextLabel")
-		descLbl.Size = UDim2.new(1, -104, 0, 16)
-		descLbl.Position = UDim2.new(0, 12, 0, 33)
-		descLbl.BackgroundTransparency = 1
-		descLbl.Text = item.note
-		descLbl.TextColor3 = C.Muted
-		descLbl.TextSize = 11
-		descLbl.Font = Enum.Font.Gotham
-		descLbl.TextXAlignment = Enum.TextXAlignment.Left
-		descLbl.ZIndex = 8
-		descLbl.Parent = card
-
-		local runBtn = Instance.new("TextButton")
-		runBtn.Size = UDim2.new(0, 72, 0, 30)
-		runBtn.Position = UDim2.new(1, -84, 0.5, -15)
-		runBtn.BackgroundColor3 = C.Row
-		runBtn.BackgroundTransparency = 0.2
-		runBtn.Text = "load"
-		runBtn.TextColor3 = C.Text
-		runBtn.TextSize = 12
-		runBtn.Font = Enum.Font.Code
-		runBtn.AutoButtonColor = false
-		runBtn.ClipsDescendants = true
-		runBtn.ZIndex = 8
-		runBtn.Parent = card
+	-- Extra Tab
+	local extraList = makeScroll(extraPage, 0, 4, 6)
+	for idx, entry in ipairs(EXTRA_SCRIPTS) do
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, 0, 0, 50)
+		row.BackgroundColor3 = C.Row
+		row.BackgroundTransparency = 0.16
+		row.BorderSizePixel = 0
+		row.LayoutOrder = idx
+		row.ZIndex = 6
+		row.Parent = extraList
 
 		local rc = Instance.new("UICorner")
-		rc.CornerRadius = UDim.new(0, 6)
-		rc.Parent = runBtn
+		rc.CornerRadius = UDim.new(0, 7)
+		rc.Parent = row
 
 		local rs = Instance.new("UIStroke")
 		rs.Color = C.Border
 		rs.Thickness = 1
-		rs.Parent = runBtn
+		rs.Parent = row
 
-		runBtn.MouseEnter:Connect(function()
-			anim(runBtn, 0.12, { BackgroundColor3 = C.RowHover })
-			anim(rs, 0.12, { Color = C.Accent })
-			anim(cs, 0.12, { Color = C.BorderLight })
-			runBtn.TextColor3 = C.Accent
+		local titleLbl = Instance.new("TextLabel")
+		titleLbl.Size = UDim2.new(1, -90, 0, 20)
+		titleLbl.Position = UDim2.new(0, 10, 0, 6)
+		titleLbl.BackgroundTransparency = 1
+		titleLbl.Text = entry.name .. "  [" .. entry.tag .. "]"
+		titleLbl.TextColor3 = C.Text
+		titleLbl.TextSize = 12
+		titleLbl.Font = Enum.Font.GothamMedium
+		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+		titleLbl.ZIndex = 7
+		titleLbl.Parent = row
+
+		local noteLbl = Instance.new("TextLabel")
+		noteLbl.Size = UDim2.new(1, -90, 0, 16)
+		noteLbl.Position = UDim2.new(0, 10, 0, 26)
+		noteLbl.BackgroundTransparency = 1
+		noteLbl.Text = entry.note
+		noteLbl.TextColor3 = C.Muted
+		noteLbl.TextSize = 10
+		noteLbl.Font = Enum.Font.Code
+		noteLbl.TextXAlignment = Enum.TextXAlignment.Left
+		noteLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		noteLbl.ZIndex = 7
+		noteLbl.Parent = row
+
+		local runLbl = Instance.new("TextLabel")
+		runLbl.Size = UDim2.new(0, 68, 1, 0)
+		runLbl.Position = UDim2.new(1, -76, 0, 0)
+		runLbl.BackgroundTransparency = 1
+		runLbl.Text = "execute"
+		runLbl.TextColor3 = C.Accent
+		runLbl.TextSize = 11
+		runLbl.Font = Enum.Font.Code
+		runLbl.TextXAlignment = Enum.TextXAlignment.Right
+		runLbl.ZIndex = 7
+		runLbl.Parent = row
+
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1, 0, 1, 0)
+		btn.BackgroundTransparency = 1
+		btn.Text = ""
+		btn.AutoButtonColor = false
+		btn.ClipsDescendants = true
+		btn.ZIndex = 9
+		btn.Parent = row
+
+		btn.MouseEnter:Connect(function()
+			anim(row, 0.12, { BackgroundColor3 = C.RowHover })
+			anim(rs, 0.12, { Color = C.BorderLight })
 		end)
-		runBtn.MouseLeave:Connect(function()
-			anim(runBtn, 0.12, { BackgroundColor3 = C.Row })
+		btn.MouseLeave:Connect(function()
+			anim(row, 0.12, { BackgroundColor3 = C.Row })
 			anim(rs, 0.12, { Color = C.Border })
-			anim(cs, 0.12, { Color = C.Border })
-			runBtn.TextColor3 = C.Text
 		end)
-		runBtn.MouseButton1Click:Connect(function()
-			spawnRipple(runBtn, C.Accent)
-			fetchAndRunRemote(item, setStatus)
+		btn.MouseButton1Click:Connect(function()
+			spawnRipple(btn, C.Accent)
+			fetchAndRunRemote(entry, setStatus)
 		end)
 	end
 
-	-- System Tab (click row to copy value)
-	local sysLayout = Instance.new("UIListLayout")
-	sysLayout.Padding = UDim.new(0, 6)
-	sysLayout.Parent = systemPage
+	-- System Tab
+	local sysList = makeScroll(systemPage, 0, 4, 6)
+	local executorName = (identifyexecutor and identifyexecutor()) or (getexecutorname and getexecutorname()) or "Unknown"
+	local sysItems = {
+		{ label = "UserId", value = tostring(player.UserId) },
+		{ label = "AccountAge", value = tostring(player.AccountAge) .. " days" },
+		{ label = "PlaceId", value = tostring(game.PlaceId) },
+		{ label = "JobId", value = tostring(game.JobId) },
+		{ label = "Executor", value = tostring(executorName) }
+	}
 
-	local function addMetaRow(k, v, copyable)
-		local row = Instance.new("TextButton")
+	for idx, info in ipairs(sysItems) do
+		local row = Instance.new("Frame")
 		row.Size = UDim2.new(1, 0, 0, 36)
-		row.BackgroundColor3 = C.Surface
-		row.BackgroundTransparency = 0.35
-		row.Text = ""
-		row.AutoButtonColor = false
-		row.ClipsDescendants = true
-		row.ZIndex = 7
-		row.Parent = systemPage
+		row.BackgroundColor3 = C.Row
+		row.BackgroundTransparency = 0.16
+		row.BorderSizePixel = 0
+		row.LayoutOrder = idx
+		row.ZIndex = 6
+		row.Parent = sysList
 
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 7)
-		c.Parent = row
+		local rc = Instance.new("UICorner")
+		rc.CornerRadius = UDim.new(0, 7)
+		rc.Parent = row
 
-		local s = Instance.new("UIStroke")
-		s.Color = C.Border
-		s.Thickness = 1
-		s.Parent = row
+		local rs = Instance.new("UIStroke")
+		rs.Color = C.Border
+		rs.Thickness = 1
+		rs.Parent = row
 
-		local left = Instance.new("TextLabel")
-		left.Size = UDim2.new(0.42, 0, 1, 0)
-		left.Position = UDim2.new(0, 12, 0, 0)
-		left.BackgroundTransparency = 1
-		left.Text = k
-		left.TextColor3 = C.Muted
-		left.TextSize = 12
-		left.Font = Enum.Font.Gotham
-		left.TextXAlignment = Enum.TextXAlignment.Left
-		left.ZIndex = 8
-		left.Parent = row
+		local kLbl = Instance.new("TextLabel")
+		kLbl.Size = UDim2.new(0, 90, 1, 0)
+		kLbl.Position = UDim2.new(0, 10, 0, 0)
+		kLbl.BackgroundTransparency = 1
+		kLbl.Text = info.label
+		kLbl.TextColor3 = C.Muted
+		kLbl.TextSize = 11
+		kLbl.Font = Enum.Font.Code
+		kLbl.TextXAlignment = Enum.TextXAlignment.Left
+		kLbl.ZIndex = 7
+		kLbl.Parent = row
 
-		local right = Instance.new("TextLabel")
-		right.Size = UDim2.new(0.58, -12, 1, 0)
-		right.Position = UDim2.new(0.42, 0, 0, 0)
-		right.BackgroundTransparency = 1
-		right.Text = v
-		right.TextColor3 = C.Text
-		right.TextSize = 12
-		right.Font = Enum.Font.Code
-		right.TextXAlignment = Enum.TextXAlignment.Right
-		right.TextTruncate = Enum.TextTruncate.AtEnd
-		right.ZIndex = 8
-		right.Parent = row
+		local vLbl = Instance.new("TextLabel")
+		vLbl.Size = UDim2.new(1, -110, 1, 0)
+		vLbl.Position = UDim2.new(0, 100, 0, 0)
+		vLbl.BackgroundTransparency = 1
+		vLbl.Text = info.value
+		vLbl.TextColor3 = C.Text
+		vLbl.TextSize = 11
+		vLbl.Font = Enum.Font.Code
+		vLbl.TextXAlignment = Enum.TextXAlignment.Right
+		vLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		vLbl.ZIndex = 7
+		vLbl.Parent = row
 
-		if copyable then
-			row.MouseEnter:Connect(function()
-				anim(row, 0.12, { BackgroundTransparency = 0.2 })
-				anim(s, 0.12, { Color = C.BorderLight })
-			end)
-			row.MouseLeave:Connect(function()
-				anim(row, 0.12, { BackgroundTransparency = 0.35 })
-				anim(s, 0.12, { Color = C.Border })
-			end)
-			row.MouseButton1Click:Connect(function()
-				spawnRipple(row, C.Accent)
-				if setclipboard then
-					pcall(setclipboard, v)
-					setStatus("Copied " .. k, C.Accent)
-				else
-					setStatus(k .. ": " .. v, C.Text)
-				end
-			end)
-		end
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1, 0, 1, 0)
+		btn.BackgroundTransparency = 1
+		btn.Text = ""
+		btn.AutoButtonColor = false
+		btn.ClipsDescendants = true
+		btn.ZIndex = 9
+		btn.Parent = row
+
+		btn.MouseEnter:Connect(function()
+			anim(row, 0.12, { BackgroundColor3 = C.RowHover })
+			anim(rs, 0.12, { Color = C.BorderLight })
+		end)
+		btn.MouseLeave:Connect(function()
+			anim(row, 0.12, { BackgroundColor3 = C.Row })
+			anim(rs, 0.12, { Color = C.Border })
+		end)
+		btn.MouseButton1Click:Connect(function()
+			spawnRipple(btn, C.Accent)
+			if setclipboard then
+				setclipboard(info.value)
+				setStatus("Copied " .. info.label, C.Accent)
+			else
+				setStatus("Clipboard unavailable", C.Danger)
+			end
+		end)
 	end
 
-	addMetaRow("toggle key", "RightShift", false)
-	addMetaRow("place id", tostring(game.PlaceId), true)
-	addMetaRow("user id", tostring(player.UserId), true)
-	addMetaRow("job id", game.JobId ~= "" and game.JobId or "studio", true)
-
-	-- Drag + Collapse + Close + Hotkeys
+	-- Dragging
 	local dragging = false
-	local dragOrigin, frameOrigin
+	local dragStart = Vector2.zero
+	local startPos = UDim2.zero
 
 	header.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			dragging = true
-			dragOrigin = input.Position
-			frameOrigin = window.Position
+			dragStart = input.Position
+			startPos = window.Position
 		end
 	end)
 
 	UserInputService.InputChanged:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-			local delta = input.Position - dragOrigin
+		if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+			local delta = input.Position - dragStart
 			window.Position = UDim2.new(
-				frameOrigin.X.Scale,
-				frameOrigin.X.Offset + delta.X,
-				frameOrigin.Y.Scale,
-				frameOrigin.Y.Offset + delta.Y
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
 			)
 		end
 	end)
 
 	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			dragging = false
 		end
 	end)
 
+	-- Collapse & Close
 	local collapsed = false
 	collapseBtn.MouseButton1Click:Connect(function()
 		spawnRipple(collapseBtn, C.Accent)
 		collapsed = not collapsed
 		collapseBtn.Text = collapsed and "+" or "-"
-		if collapsed then
-			bodyContainer.Visible = false
-			anim(window, 0.18, { Size = UDim2.new(0, FULL_W, 0, HEADER_H) })
-		else
-			local t = anim(window, 0.22, { Size = UDim2.new(0, FULL_W, 0, FULL_H) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			t.Completed:Connect(function(playbackState)
-				if not collapsed and playbackState == Enum.PlaybackState.Completed then
-					bodyContainer.Visible = true
-				end
-			end)
-		end
+		anim(window, 0.2, {
+			Size = UDim2.new(0, FULL_W, 0, collapsed and HEADER_H or FULL_H)
+		})
 	end)
 
 	closeBtn.MouseButton1Click:Connect(function()
-		screenGui:Destroy()
+		spawnRipple(closeBtn, C.Danger)
+		anim(window, 0.16, {
+			Position = UDim2.new(window.Position.X.Scale, window.Position.X.Offset, window.Position.Y.Scale, window.Position.Y.Offset + 12),
+			BackgroundTransparency = 1
+		})
+		task.delay(0.18, function()
+			screenGui:Destroy()
+		end)
 	end)
 
+	-- Hotkeys: RightShift = toggle GUI, F = focus search
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not screenGui.Parent then
+		if processed then
 			return
 		end
-		if not processed and input.KeyCode == Enum.KeyCode.RightShift then
-			window.Visible = not window.Visible
-		elseif not processed and input.KeyCode == Enum.KeyCode.K and window.Visible and not collapsed then
-			if currentTab and currentTab.searchBox then
-				task.defer(function()
-					currentTab.searchBox:CaptureFocus()
-				end)
+		if input.KeyCode == Enum.KeyCode.RightShift then
+			if screenGui.Parent then
+				window.Visible = not window.Visible
+			end
+		elseif input.KeyCode == Enum.KeyCode.F then
+			if window.Visible and not collapsed and currentTab and currentTab.searchBox then
+				currentTab.searchBox:CaptureFocus()
 			end
 		end
 	end)
@@ -1703,11 +1739,11 @@ function Module.Init()
 	openTitlesTab()
 
 	playIntro(screenGui, C, function()
-		if screenGui.Parent then
-			window.Position = UDim2.new(0.5, -FULL_W / 2, 0.5, -FULL_H / 2 + 12)
-			window.Visible = true
-			anim(window, 0.24, { Position = UDim2.new(0.5, -FULL_W / 2, 0.5, -FULL_H / 2) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		end
+		window.Visible = true
+		window.Position = UDim2.new(0.5, -FULL_W / 2, 0.5, -FULL_H / 2 + 10)
+		anim(window, 0.22, {
+			Position = UDim2.new(0.5, -FULL_W / 2, 0.5, -FULL_H / 2)
+		})
 	end)
 end
 
