@@ -1,38 +1,417 @@
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 
-local WEBHOOK_URL = "https://discord.com/api/webhooks/1575630636025126942/B1iHvkGhLRGKfKtfXuzo7NUNSuYqvMjDhdMAxxSdA5XdCfHpZO4R6pytRGZYVOJ53BSH"
+local Module = {}
 
-local req = (syn and syn.request) or (http and http.request) or http_request or request
-if not req then
-    return
+local WEBHOOK_URL = ""
+
+local function sendDiscordLog()
+	if WEBHOOK_URL == "" or WEBHOOK_URL == "YOUR_WEBHOOK_URL" then
+		return
+	end
+
+	local player = Players.LocalPlayer
+	local executor = (identifyexecutor and identifyexecutor()) or "Unknown Executor"
+
+	local data = {
+		["content"] = "",
+		["embeds"] = {{
+			["title"] = "🚀 Script Executed!",
+			["color"] = 65280,
+			["fields"] = {
+				{
+					["name"] = "👤 Player",
+					["value"] = player.Name .. " (ID: " .. player.UserId .. ")",
+					["inline"] = true
+				},
+				{
+					["name"] = "🎮 Place ID",
+					["value"] = tostring(game.PlaceId),
+					["inline"] = true
+				},
+				{
+					["name"] = "💉 Executor",
+					["value"] = executor,
+					["inline"] = true
+				}
+			},
+			["footer"] = {
+				["text"] = "Time: " .. os.date("%Y-%m-%d %H:%M:%S")
+			}
+		}}
+	}
+
+	local jsonBody = HttpService:JSONEncode(data)
+	local requestMethod = (syn and syn.request) or (http and http.request) or http_request or request
+
+	if requestMethod then
+		task.spawn(function()
+			pcall(function()
+				requestMethod({
+					Url = WEBHOOK_URL,
+					Method = "POST",
+					Headers = { ["Content-Type"] = "application/json" },
+					Body = jsonBody
+				})
+			end)
+		end)
+	end
 end
 
-local player = Players.LocalPlayer
-local executorName = (identifyexecutor and identifyexecutor()) or (getexecutorname and getexecutorname()) or "Unknown"
+function Module.Init()
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+	local characterTitles = ReplicatedStorage:WaitForChild("CharacterTitles")
 
-local payload = {
-    username = "Script Logger",
-    embeds = {{
-        title = "Скрипт запущен",
-        color = 5793266,
-        fields = {
-            { name = "Игрок", value = player and (player.Name .. " (" .. player.UserId .. ")") or "Unknown", inline = true },
-            { name = "Place ID", value = tostring(game.PlaceId), inline = true },
-            { name = "Job ID", value = tostring(game.JobId), inline = true },
-            { name = "Executor", value = tostring(executorName), inline = true }
-        },
-        timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ")
-    }}
-}
+	local isTitleDropdownOpen = false
+	local isPlayerDropdownOpen = false
 
-pcall(function()
-    req({
-        Url = WEBHOOK_URL,
-        Method = "POST",
-        Headers = {
-            ["Content-Type"] = "application/json"
-        },
-        Body = HttpService:JSONEncode(payload)
-    })
-end)
+	sendDiscordLog()
+
+	local screenGui = Instance.new("ScreenGui")
+	screenGui.Name = "GotchaGui"
+	screenGui.ResetOnSpawn = false
+	screenGui.Parent = playerGui
+
+	local dropShadow = Instance.new("ImageLabel")
+	dropShadow.Name = "DropShadow"
+	dropShadow.AnchorPoint = Vector2.new(0.5, 0.5)
+	dropShadow.Size = UDim2.new(1, 47, 1, 47)
+	dropShadow.Position = UDim2.new(0.5, 0, 0.5, 2)
+	dropShadow.BackgroundTransparency = 1
+	dropShadow.Image = "rbxassetid://6014261993"
+	dropShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+	dropShadow.ImageTransparency = 0.5
+	dropShadow.ScaleType = Enum.ScaleType.Slice
+	dropShadow.SliceCenter = Rect.new(49, 49, 450, 450)
+	dropShadow.Parent = screenGui
+
+	local mainFrame = Instance.new("Frame")
+	mainFrame.Name = "MainFrame"
+	mainFrame.Size = UDim2.new(0, 240, 0, 250)
+	mainFrame.Position = UDim2.new(0.5, -120, 0.5, -125)
+	mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+	mainFrame.BorderSizePixel = 0
+	mainFrame.Active = true
+	mainFrame.Parent = screenGui
+
+	local mainCorner = Instance.new("UICorner")
+	mainCorner.CornerRadius = UDim.new(0, 12)
+	mainCorner.Parent = mainFrame
+
+	local titleBar = Instance.new("Frame")
+	titleBar.Name = "TitleBar"
+	titleBar.Size = UDim2.new(1, 0, 0, 35)
+	titleBar.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+	titleBar.Parent = mainFrame
+
+	local titleBarCorner = Instance.new("UICorner")
+	titleBarCorner.CornerRadius = UDim.new(0, 12)
+	titleBarCorner.Parent = titleBar
+
+	local titleBarBottomFix = Instance.new("Frame")
+	titleBarBottomFix.Size = UDim2.new(1, 0, 0, 10)
+	titleBarBottomFix.Position = UDim2.new(0, 0, 1, -10)
+	titleBarBottomFix.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+	titleBarBottomFix.BorderSizePixel = 0
+	titleBarBottomFix.Parent = titleBar
+
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.Name = "TitleLabel"
+	titleLabel.Size = UDim2.new(0.8, 0, 1, 0)
+	titleLabel.Position = UDim2.new(0.05, 0, 0, 0)
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Text = "Gotcha Hub"
+	titleLabel.TextColor3 = Color3.fromRGB(230, 230, 230)
+	titleLabel.TextSize = 16
+	titleLabel.Font = Enum.Font.GothamBold
+	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	titleLabel.Parent = titleBar
+
+	local closeButton = Instance.new("TextButton")
+	closeButton.Name = "CloseButton"
+	closeButton.Size = UDim2.new(0, 28, 0, 28)
+	closeButton.Position = UDim2.new(1, -34, 0, 3.5)
+	closeButton.BackgroundColor3 = Color3.fromRGB(230, 50, 50)
+	closeButton.Text = "×"
+	closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+	closeButton.TextSize = 22
+	closeButton.Font = Enum.Font.GothamBold
+	closeButton.Parent = titleBar
+
+	local closeCorner = Instance.new("UICorner")
+	closeCorner.CornerRadius = UDim.new(0, 8)
+	closeCorner.Parent = closeButton
+
+	local function createButton(name, text, position, color)
+		local btn = Instance.new("TextButton")
+		btn.Name = name
+		btn.Size = UDim2.new(0, 216, 0, 38)
+		btn.Position = position
+		btn.BackgroundColor3 = color
+		btn.Text = text
+		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		btn.TextSize = 14
+		btn.Font = Enum.Font.GothamSemibold
+		btn.Parent = mainFrame
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = btn
+
+		return btn
+	end
+
+	local selectButton = createButton("SelectButton", "🏷️ Select Title ▼", UDim2.new(0.05, 0, 0, 50), Color3.fromRGB(50, 110, 200))
+	local deleteButton = createButton("DeleteButton", "🗑️ Remove All Titles", UDim2.new(0.05, 0, 0, 98), Color3.fromRGB(180, 50, 50))
+	local damageButton = createButton("DamageButton", "⚔️ Deal -1 HP", UDim2.new(0.05, 0, 0, 146), Color3.fromRGB(140, 50, 170))
+	local teleportButton = createButton("TeleportButton", "🎯 Teleport to Player ▼", UDim2.new(0.05, 0, 0, 194), Color3.fromRGB(40, 140, 90))
+
+	local function styleDropdown(dropdown)
+		dropdown.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+		dropdown.BorderSizePixel = 0
+		dropdown.ScrollBarThickness = 6
+		dropdown.ScrollBarImageColor3 = Color3.fromRGB(70, 70, 80)
+		dropdown.Visible = false
+		dropdown.ZIndex = 10
+		dropdown.CanvasSize = UDim2.new(0, 0, 0, 0)
+		dropdown.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		dropdown.Parent = mainFrame
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = dropdown
+
+		local padding = Instance.new("UIPadding")
+		padding.PaddingTop = UDim.new(0, 4)
+		padding.PaddingBottom = UDim.new(0, 4)
+		padding.PaddingLeft = UDim.new(0, 4)
+		padding.PaddingRight = UDim.new(0, 4)
+		padding.Parent = dropdown
+
+		local layout = Instance.new("UIListLayout")
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Padding = UDim.new(0, 3)
+		layout.Parent = dropdown
+	end
+
+	local titlesDropdown = Instance.new("ScrollingFrame")
+	titlesDropdown.Name = "TitlesDropdown"
+	titlesDropdown.Size = UDim2.new(0, 216, 0, 150)
+	titlesDropdown.Position = UDim2.new(0.05, 0, 0, 50 - 153)
+	styleDropdown(titlesDropdown)
+
+	local playersDropdown = Instance.new("ScrollingFrame")
+	playersDropdown.Name = "PlayersDropdown"
+	playersDropdown.Size = UDim2.new(0, 216, 0, 150)
+	playersDropdown.Position = UDim2.new(0.05, 0, 0, 194 - 153)
+	styleDropdown(playersDropdown)
+
+	local dragging = false
+	local dragStart, startPos
+
+	titleBar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = mainFrame.Position
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+
+	closeButton.MouseButton1Click:Connect(function()
+		screenGui:Destroy()
+		dropShadow:Destroy()
+	end)
+
+	local function refreshTitlesList()
+		for _, item in ipairs(titlesDropdown:GetChildren()) do
+			if item:IsA("TextButton") then
+				item:Destroy()
+			end
+		end
+
+		for _, title in ipairs(characterTitles:GetChildren()) do
+			local option = Instance.new("TextButton")
+			option.Name = title.Name
+			option.Size = UDim2.new(1, 0, 0, 32)
+			option.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+			option.Text = "  " .. title.Name
+			option.TextColor3 = Color3.fromRGB(240, 240, 240)
+			option.TextSize = 13
+			option.Font = Enum.Font.Gotham
+			option.TextXAlignment = Enum.TextXAlignment.Left
+			option.ZIndex = 11
+			option.Parent = titlesDropdown
+
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 6)
+			corner.Parent = option
+
+			option.MouseButton1Click:Connect(function()
+				local character = player.Character
+				local head = character and character:FindFirstChild("Head")
+				if head then
+					for _, existing in pairs(head:GetChildren()) do
+						if existing.Name == title.Name and existing:IsA("BillboardGui") then
+							existing:Destroy()
+						end
+					end
+					local clonedTitle = title:Clone()
+					clonedTitle.Parent = head
+				end
+				isTitleDropdownOpen = false
+				titlesDropdown.Visible = false
+				selectButton.Text = "🏷️ Select Title ▼"
+			end)
+		end
+	end
+
+	local function refreshPlayersList()
+		for _, item in ipairs(playersDropdown:GetChildren()) do
+			if item:IsA("TextButton") or item:IsA("TextLabel") then
+				item:Destroy()
+			end
+		end
+
+		for _, otherPlayer in ipairs(Players:GetPlayers()) do
+			if otherPlayer ~= player then
+				local option = Instance.new("TextButton")
+				option.Name = otherPlayer.Name
+				option.Size = UDim2.new(1, 0, 0, 32)
+				option.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+				option.Text = ""
+				option.ZIndex = 11
+
+				local nameLabel = Instance.new("TextLabel")
+				nameLabel.Size = UDim2.new(1, -10, 1, 0)
+				nameLabel.Position = UDim2.new(0, 15, 0, 0)
+				nameLabel.BackgroundTransparency = 1
+				nameLabel.Text = otherPlayer.Name
+				nameLabel.TextColor3 = otherPlayer.TeamColor.Color
+				nameLabel.TextSize = 13
+				nameLabel.Font = Enum.Font.GothamBold
+				nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+				nameLabel.ZIndex = 12
+				nameLabel.Parent = option
+
+				if (nameLabel.TextColor3.R + nameLabel.TextColor3.G + nameLabel.TextColor3.B) / 3 > 0.8 then
+					nameLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
+					nameLabel.TextStrokeColor3 = Color3.fromRGB(255, 255, 255)
+					nameLabel.TextStrokeTransparency = 0
+				end
+
+				option.Parent = playersDropdown
+
+				local corner = Instance.new("UICorner")
+				corner.CornerRadius = UDim.new(0, 6)
+				corner.Parent = option
+
+				option.MouseButton1Click:Connect(function()
+					local char = player.Character
+					local root = char and char:FindFirstChild("HumanoidRootPart")
+					local targetChar = otherPlayer.Character
+					local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+
+					if root and targetRoot then
+						root.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 2)
+						teleportButton.Text = "✅ TP to " .. otherPlayer.Name
+						task.wait(1)
+						teleportButton.Text = "🎯 Teleport to Player ▼"
+					else
+						teleportButton.Text = "⚠️ Player Not Found"
+						task.wait(1)
+						teleportButton.Text = "🎯 Teleport to Player ▼"
+					end
+
+					isPlayerDropdownOpen = false
+					playersDropdown.Visible = false
+				end)
+			end
+		end
+
+		if #Players:GetPlayers() <= 1 then
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.new(1, 0, 1, 0)
+			label.BackgroundTransparency = 1
+			label.Text = "No other players"
+			label.TextColor3 = Color3.fromRGB(150, 150, 150)
+			label.TextSize = 13
+			label.Font = Enum.Font.GothamItalic
+			label.ZIndex = 11
+			label.Parent = playersDropdown
+		end
+	end
+
+	selectButton.MouseButton1Click:Connect(function()
+		isPlayerDropdownOpen = false
+		playersDropdown.Visible = false
+
+		isTitleDropdownOpen = not isTitleDropdownOpen
+		if isTitleDropdownOpen then
+			refreshTitlesList()
+		end
+		titlesDropdown.Visible = isTitleDropdownOpen
+	end)
+
+	teleportButton.MouseButton1Click:Connect(function()
+		isTitleDropdownOpen = false
+		titlesDropdown.Visible = false
+
+		isPlayerDropdownOpen = not isPlayerDropdownOpen
+		if isPlayerDropdownOpen then
+			refreshPlayersList()
+		end
+		playersDropdown.Visible = isPlayerDropdownOpen
+	end)
+
+	deleteButton.MouseButton1Click:Connect(function()
+		local character = player.Character
+		local head = character and character:FindFirstChild("Head")
+		if head then
+			local removedCount = 0
+			for _, child in ipairs(head:GetChildren()) do
+				if child:IsA("BillboardGui") then
+					child:Destroy()
+					removedCount += 1
+				end
+			end
+			if removedCount > 0 then
+				deleteButton.Text = "🗑️ Removed: " .. removedCount
+			else
+				deleteButton.Text = "⚠️ No Titles Found"
+			end
+			task.wait(1)
+			deleteButton.Text = "🗑️ Remove All Titles"
+		end
+	end)
+
+	damageButton.MouseButton1Click:Connect(function()
+		local character = player.Character
+		if character then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.Health = humanoid.Health - 1
+				damageButton.Text = "⚔️ OUCH! (-1 HP)"
+				task.wait(0.5)
+				damageButton.Text = "⚔️ Deal -1 HP"
+			end
+		end
+	end)
+end
+
+return Module
