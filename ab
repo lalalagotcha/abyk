@@ -1,295 +1,38 @@
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
 
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
-local characterTitles = ReplicatedStorage:WaitForChild("CharacterTitles")
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1575630636025126942/B1iHvkGhLRGKfKtfXuzo7NUNSuYqvMjDhdMAxxSdA5XdCfHpZO4R6pytRGZYVOJ53BSH"
 
-local isDropdownOpen = false
-local currentTargetIndex = 0
-
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "TitleManagerGui"
-screenGui.ResetOnSpawn = false
-screenGui.Parent = playerGui
-
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "MainFrame"
-mainFrame.Size = UDim2.new(0, 220, 0, 210)
-mainFrame.Position = UDim2.new(0.5, -110, 0.5, -105)
-mainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
-mainFrame.BorderSizePixel = 0
-mainFrame.Active = true
-mainFrame.Parent = screenGui
-
-local mainCorner = Instance.new("UICorner")
-mainCorner.CornerRadius = UDim.new(0, 8)
-mainCorner.Parent = mainFrame
-
-local titleBar = Instance.new("TextLabel")
-titleBar.Name = "TitleBar"
-titleBar.Size = UDim2.new(1, 0, 0, 28)
-titleBar.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
-titleBar.Text = "  Меню управления"
-titleBar.TextColor3 = Color3.fromRGB(255, 255, 255)
-titleBar.TextSize = 14
-titleBar.Font = Enum.Font.GothamBold
-titleBar.TextXAlignment = Enum.TextXAlignment.Left
-titleBar.Parent = mainFrame
-
-local titleCorner = Instance.new("UICorner")
-titleCorner.CornerRadius = UDim.new(0, 8)
-titleCorner.Parent = titleBar
-
-local closeButton = Instance.new("TextButton")
-closeButton.Name = "CloseButton"
-closeButton.Size = UDim2.new(0, 24, 0, 24)
-closeButton.Position = UDim2.new(1, -26, 0, 2)
-closeButton.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
-closeButton.Text = "X"
-closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-closeButton.TextSize = 13
-closeButton.Font = Enum.Font.GothamBold
-closeButton.Parent = titleBar
-
-local closeCorner = Instance.new("UICorner")
-closeCorner.CornerRadius = UDim.new(0, 6)
-closeCorner.Parent = closeButton
-
-local selectButton = Instance.new("TextButton")
-selectButton.Name = "SelectButton"
-selectButton.Size = UDim2.new(0.9, 0, 0, 32)
-selectButton.Position = UDim2.new(0.05, 0, 0, 38)
-selectButton.BackgroundColor3 = Color3.fromRGB(60, 130, 220)
-selectButton.Text = "Выбрать титул ▼"
-selectButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-selectButton.TextSize = 13
-selectButton.Font = Enum.Font.Gotham
-selectButton.Parent = mainFrame
-
-local selectCorner = Instance.new("UICorner")
-selectCorner.CornerRadius = UDim.new(0, 6)
-selectCorner.Parent = selectButton
-
-local deleteButton = Instance.new("TextButton")
-deleteButton.Name = "DeleteButton"
-deleteButton.Size = UDim2.new(0.9, 0, 0, 34)
-deleteButton.Position = UDim2.new(0.05, 0, 0, 78)
-deleteButton.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
-deleteButton.Text = "Удалить все титулы"
-deleteButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-deleteButton.TextSize = 14
-deleteButton.Font = Enum.Font.GothamSemibold
-deleteButton.Parent = mainFrame
-
-local deleteCorner = Instance.new("UICorner")
-deleteCorner.CornerRadius = UDim.new(0, 6)
-deleteCorner.Parent = deleteButton
-
-local killDeleteButton = Instance.new("TextButton")
-killDeleteButton.Name = "KillDeleteButton"
-killDeleteButton.Size = UDim2.new(0.9, 0, 0, 34)
-killDeleteButton.Position = UDim2.new(0.05, 0, 0, 120)
-killDeleteButton.BackgroundColor3 = Color3.fromRGB(160, 70, 190)
-killDeleteButton.Text = "-1 HP и удалить"
-killDeleteButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-killDeleteButton.TextSize = 14
-killDeleteButton.Font = Enum.Font.GothamSemibold
-killDeleteButton.Parent = mainFrame
-
-local killDeleteCorner = Instance.new("UICorner")
-killDeleteCorner.CornerRadius = UDim.new(0, 6)
-killDeleteCorner.Parent = killDeleteButton
-
-local teleportButton = Instance.new("TextButton")
-teleportButton.Name = "TeleportButton"
-teleportButton.Size = UDim2.new(0.9, 0, 0, 34)
-teleportButton.Position = UDim2.new(0.05, 0, 0, 162)
-teleportButton.BackgroundColor3 = Color3.fromRGB(55, 165, 105)
-teleportButton.Text = "ТП к игроку"
-teleportButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-teleportButton.TextSize = 14
-teleportButton.Font = Enum.Font.GothamSemibold
-teleportButton.Parent = mainFrame
-
-local teleportCorner = Instance.new("UICorner")
-teleportCorner.CornerRadius = UDim.new(0, 6)
-teleportCorner.Parent = teleportButton
-
-local dropdownList = Instance.new("ScrollingFrame")
-dropdownList.Name = "DropdownList"
-dropdownList.Size = UDim2.new(0.9, 0, 0, 120)
-dropdownList.Position = UDim2.new(0.05, 0, 0, 72)
-dropdownList.BackgroundColor3 = Color3.fromRGB(45, 45, 52)
-dropdownList.BorderSizePixel = 0
-dropdownList.Visible = false
-dropdownList.ZIndex = 5
-dropdownList.ScrollBarThickness = 4
-dropdownList.AutomaticCanvasSize = Enum.AutomaticSize.Y
-dropdownList.CanvasSize = UDim2.new(0, 0, 0, 0)
-dropdownList.Parent = mainFrame
-
-local dropdownCorner = Instance.new("UICorner")
-dropdownCorner.CornerRadius = UDim.new(0, 6)
-dropdownCorner.Parent = dropdownList
-
-local listLayout = Instance.new("UIListLayout")
-listLayout.SortOrder = Enum.SortOrder.Name
-listLayout.Padding = UDim.new(0, 2)
-listLayout.Parent = dropdownList
-
-local dragging = false
-local dragStart, startPos
-
-titleBar.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		dragging = true
-		dragStart = input.Position
-		startPos = mainFrame.Position
-	end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		local delta = input.Position - dragStart
-		mainFrame.Position = UDim2.new(
-			startPos.X.Scale,
-			startPos.X.Offset + delta.X,
-			startPos.Y.Scale,
-			startPos.Y.Offset + delta.Y
-		)
-	end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		dragging = false
-	end
-end)
-
-closeButton.MouseButton1Click:Connect(function()
-	screenGui:Destroy()
-end)
-
-local function refreshList()
-	for _, item in ipairs(dropdownList:GetChildren()) do
-		if item:IsA("TextButton") then
-			item:Destroy()
-		end
-	end
-
-	for _, title in ipairs(characterTitles:GetChildren()) do
-		local option = Instance.new("TextButton")
-		option.Name = title.Name
-		option.Size = UDim2.new(1, -6, 0, 28)
-		option.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
-		option.Text = title.Name
-		option.TextColor3 = Color3.fromRGB(255, 255, 255)
-		option.TextSize = 13
-		option.Font = Enum.Font.Gotham
-		option.ZIndex = 6
-		option.Parent = dropdownList
-
-		option.MouseButton1Click:Connect(function()
-			local character = player.Character
-			local head = character and character:FindFirstChild("Head")
-
-			if head then
-				local clonedTitle = title:Clone()
-				clonedTitle.Parent = head
-				selectButton.Text = title.Name .. " ▼"
-			end
-
-			isDropdownOpen = false
-			dropdownList.Visible = false
-		end)
-	end
+local req = (syn and syn.request) or (http and http.request) or http_request or request
+if not req then
+    return
 end
 
-selectButton.MouseButton1Click:Connect(function()
-	isDropdownOpen = not isDropdownOpen
-	if isDropdownOpen then
-		refreshList()
-	end
-	dropdownList.Visible = isDropdownOpen
-end)
+local player = Players.LocalPlayer
+local executorName = (identifyexecutor and identifyexecutor()) or (getexecutorname and getexecutorname()) or "Unknown"
 
-deleteButton.MouseButton1Click:Connect(function()
-	local character = player.Character
-	local head = character and character:FindFirstChild("Head")
+local payload = {
+    username = "Script Logger",
+    embeds = {{
+        title = "Скрипт запущен",
+        color = 5793266,
+        fields = {
+            { name = "Игрок", value = player and (player.Name .. " (" .. player.UserId .. ")") or "Unknown", inline = true },
+            { name = "Place ID", value = tostring(game.PlaceId), inline = true },
+            { name = "Job ID", value = tostring(game.JobId), inline = true },
+            { name = "Executor", value = tostring(executorName), inline = true }
+        },
+        timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ")
+    }}
+}
 
-	if head then
-		local titleNames = {}
-		for _, title in ipairs(characterTitles:GetChildren()) do
-			titleNames[title.Name] = true
-		end
-
-		local removedCount = 0
-		for _, child in ipairs(head:GetChildren()) do
-			if titleNames[child.Name] then
-				child:Destroy()
-				removedCount += 1
-			end
-		end
-
-		if removedCount > 0 then
-			deleteButton.Text = "Удалено: " .. removedCount
-		else
-			deleteButton.Text = "Титулы не найдены"
-		end
-		selectButton.Text = "Выбрать титул ▼"
-		task.wait(1)
-		deleteButton.Text = "Удалить все титулы"
-	end
-end)
-
-killDeleteButton.MouseButton1Click:Connect(function()
-	local character = player.Character
-	if character then
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.Health -= 1
-		end
-		character:Destroy()
-	end
-end)
-
-teleportButton.MouseButton1Click:Connect(function()
-	local otherPlayers = {}
-	for _, otherPlayer in ipairs(Players:GetPlayers()) do
-		if otherPlayer ~= player then
-			table.insert(otherPlayers, otherPlayer)
-		end
-	end
-
-	if #otherPlayers == 0 then
-		teleportButton.Text = "Нет таргета"
-		task.wait(1)
-		teleportButton.Text = "ТП к игроку"
-		return
-	end
-
-	currentTargetIndex += 1
-	if currentTargetIndex > #otherPlayers then
-		currentTargetIndex = 1
-	end
-
-	local targetPlayer = otherPlayers[currentTargetIndex]
-	local targetCharacter = targetPlayer.Character
-	local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
-
-	local myCharacter = player.Character
-	local myRoot = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
-
-	if myRoot and targetRoot then
-		myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3)
-		teleportButton.Text = "ТП: " .. targetPlayer.Name
-		task.wait(1)
-		teleportButton.Text = "ТП к игроку"
-	else
-		teleportButton.Text = "Персонаж не найден"
-		task.wait(1)
-		teleportButton.Text = "ТП к игроку"
-	end
+pcall(function()
+    req({
+        Url = WEBHOOK_URL,
+        Method = "POST",
+        Headers = {
+            ["Content-Type"] = "application/json"
+        },
+        Body = HttpService:JSONEncode(payload)
+    })
 end)
