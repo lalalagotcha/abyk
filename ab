@@ -18,6 +18,8 @@ local DEFAULT_CAPE_SCALE = Vector3.new(0.01, 0.01, 0.01)
 local CAPE_MESH_ROT = CFrame.Angles(0, math.rad(-90), 0)
 local CAPE_MESH_OFFSET = CFrame.new(-0.4, -2.2, 0)
 
+local MANAGED_TITLE_ATTR = "GotchaEquippedTitle"
+
 local CAPE_CFG = {
 	length        = 2.5,
 	anchor        = CFrame.new(0, 1, 0.5),
@@ -229,6 +231,17 @@ local function verifyAccess()
 	return true
 end
 
+local function cleanupManagedTitles(rootInstance)
+	if not rootInstance then
+		return
+	end
+	for _, desc in ipairs(rootInstance:GetDescendants()) do
+		if desc:IsA("BillboardGui") and desc:GetAttribute(MANAGED_TITLE_ATTR) == true then
+			desc:Destroy()
+		end
+	end
+end
+
 local function startLiveAccessWatch(screenGui, player, onCleanup)
 	task.spawn(function()
 		local nextCheckAt = os.clock() + ACCESS_CHECK_INTERVAL
@@ -253,14 +266,8 @@ local function startLiveAccessWatch(screenGui, player, onCleanup)
 							pcall(onCleanup)
 						end
 
-						local char = player.Character
-						local head = char and char:FindFirstChild("Head")
-						if head then
-							for _, child in ipairs(head:GetChildren()) do
-								if child:IsA("BillboardGui") then
-									child:Destroy()
-								end
-							end
+						if player.Character then
+							cleanupManagedTitles(player.Character)
 						end
 
 						if screenGui and screenGui.Parent then
@@ -415,39 +422,48 @@ local function buildCharacterRig(sourceChar)
 	return clone
 end
 
-local function extractTitleVisuals(titleInstance)
-	local items = {}
+local function findPrimaryBillboard(titleInstance)
 	if not titleInstance then
-		return items
+		return nil
+	end
+	if titleInstance:IsA("BillboardGui") then
+		return titleInstance
+	end
+	return titleInstance:FindFirstChildWhichIsA("BillboardGui", true)
+end
+
+local function prepareBillboardClone(titleInstance, titleName, adorneePart)
+	local sourceBillboard = findPrimaryBillboard(titleInstance)
+	if not sourceBillboard then
+		return nil
 	end
 
-	local source = titleInstance:IsA("BillboardGui") and titleInstance or titleInstance:FindFirstChildWhichIsA("BillboardGui", true)
-	if not source then
-		return items
-	end
+	local bb = sourceBillboard:Clone()
+	bb.Name = titleName
+	bb.Adornee = adorneePart
+	bb.Enabled = true
+	bb:SetAttribute(MANAGED_TITLE_ATTR, true)
 
-	for _, child in ipairs(source:GetDescendants()) do
-		if child:IsA("TextLabel") then
-			local grad = child:FindFirstChildOfClass("UIGradient")
-			table.insert(items, {
-				kind = "TextLabel",
-				text = child.Text,
-				textColor = child.TextColor3,
-				strokeColor = child.TextStrokeColor3,
-				strokeTransparency = child.TextStrokeTransparency,
-				font = child.Font,
-				gradient = grad and grad:Clone() or nil
-			})
-		elseif child:IsA("ImageLabel") and child.Image ~= "" then
-			table.insert(items, {
-				kind = "ImageLabel",
-				image = child.Image,
-				imageColor = child.ImageColor3
-			})
+	for _, desc in ipairs(bb:GetDescendants()) do
+		if desc:IsA("Script") or desc:IsA("LocalScript") or desc:IsA("ModuleScript") then
+			desc:Destroy()
+		elseif desc:IsA("GuiObject") then
+			desc.Visible = true
 		end
 	end
 
-	return items
+	return bb
+end
+
+local function getTitleTargetAdornee(titleInstance, character)
+	local sourceBillboard = findPrimaryBillboard(titleInstance)
+	if sourceBillboard and sourceBillboard.Adornee and sourceBillboard.Adornee:IsA("BasePart") and character then
+		local matched = character:FindFirstChild(sourceBillboard.Adornee.Name, true)
+		if matched and matched:IsA("BasePart") then
+			return matched
+		end
+	end
+	return character and character:FindFirstChild("Head")
 end
 
 local function startAmbientParticles(parentFrame, color, count)
@@ -1496,11 +1512,10 @@ function Module.Init()
 	local function getEquippedTitleNames()
 		local equipped = {}
 		local char = player.Character
-		local head = char and char:FindFirstChild("Head")
-		if head then
-			for _, child in ipairs(head:GetChildren()) do
-				if child:IsA("BillboardGui") then
-					equipped[child.Name] = true
+		if char then
+			for _, desc in ipairs(char:GetDescendants()) do
+				if desc:IsA("BillboardGui") and desc:GetAttribute(MANAGED_TITLE_ATTR) == true then
+					equipped[desc.Name] = true
 				end
 			end
 		end
@@ -1544,7 +1559,7 @@ function Module.Init()
 		vpc.Parent = vp
 
 		local cam = Instance.new("Camera")
-		cam.FieldOfView = 33
+		cam.FieldOfView = 34
 		vp.CurrentCamera = cam
 		cam.Parent = vp
 
@@ -1558,17 +1573,23 @@ function Module.Init()
 			if head then
 				local faceDir = head.CFrame.LookVector.Unit
 				local rightDir = head.CFrame.RightVector.Unit
-				local focusPos = head.Position + Vector3.new(0, 0.34, 0)
-				local camPos = focusPos + faceDir * 4.05 + Vector3.new(0, 0.12, 0)
-				local tiltedPos = focusPos + faceDir * 3.7 + rightDir * 0.45 + Vector3.new(0, 0.2, 0)
+				local focusPos = head.Position + Vector3.new(0, 0.45, 0)
+				local camPos = focusPos + faceDir * 4.55 + Vector3.new(0, 0.16, 0)
+				local tiltedPos = focusPos + faceDir * 4.15 + rightDir * 0.52 + Vector3.new(0, 0.24, 0)
 				baseCamCFrame = CFrame.lookAt(camPos, focusPos)
 				hoverCamCFrame = CFrame.lookAt(tiltedPos, focusPos)
+
+				local previewBillboard = prepareBillboardClone(titleObj, titleObj.Name, head)
+				if previewBillboard then
+					previewBillboard.AlwaysOnTop = false
+					previewBillboard.Parent = vp
+				end
 			else
-				baseCamCFrame = CFrame.lookAt(Vector3.new(0, 1.4, -4), Vector3.new(0, 1.2, 0))
-				hoverCamCFrame = CFrame.lookAt(Vector3.new(0.4, 1.5, -3.7), Vector3.new(0, 1.2, 0))
+				baseCamCFrame = CFrame.lookAt(Vector3.new(0, 1.5, -4.5), Vector3.new(0, 1.3, 0))
+				hoverCamCFrame = CFrame.lookAt(Vector3.new(0.45, 1.6, -4.1), Vector3.new(0, 1.3, 0))
 			end
 		else
-			baseCamCFrame = CFrame.lookAt(Vector3.new(0, 1.4, -4), Vector3.new(0, 1.2, 0))
+			baseCamCFrame = CFrame.lookAt(Vector3.new(0, 1.5, -4.5), Vector3.new(0, 1.3, 0))
 			hoverCamCFrame = baseCamCFrame
 		end
 
@@ -1580,51 +1601,6 @@ function Module.Init()
 		rowButton.MouseLeave:Connect(function()
 			anim(cam, 0.22, { CFrame = baseCamCFrame })
 		end)
-
-		local visuals = extractTitleVisuals(titleObj)
-		if #visuals > 0 then
-			local badgeOverlay = Instance.new("Frame")
-			badgeOverlay.Size = UDim2.new(1, -4, 0, 16)
-			badgeOverlay.Position = UDim2.new(0, 2, 0, 2)
-			badgeOverlay.BackgroundColor3 = Color3.fromRGB(13, 13, 16)
-			badgeOverlay.BackgroundTransparency = 0.22
-			badgeOverlay.BorderSizePixel = 0
-			badgeOverlay.ZIndex = 8
-			badgeOverlay.Parent = previewBox
-
-			local boc = Instance.new("UICorner")
-			boc.CornerRadius = UDim.new(0, 4)
-			boc.Parent = badgeOverlay
-
-			local first = visuals[1]
-			if first.kind == "TextLabel" then
-				local pLbl = Instance.new("TextLabel")
-				pLbl.Size = UDim2.new(1, -2, 1, 0)
-				pLbl.Position = UDim2.new(0, 1, 0, 0)
-				pLbl.BackgroundTransparency = 1
-				pLbl.Text = first.text ~= "" and first.text or titleObj.Name
-				pLbl.TextColor3 = first.textColor
-				pLbl.TextStrokeColor3 = first.strokeColor
-				pLbl.TextStrokeTransparency = first.strokeTransparency
-				pLbl.Font = first.font
-				pLbl.TextScaled = true
-				pLbl.ZIndex = 9
-				pLbl.Parent = badgeOverlay
-				if first.gradient then
-					first.gradient.Parent = pLbl
-				end
-			elseif first.kind == "ImageLabel" then
-				local pImg = Instance.new("ImageLabel")
-				pImg.Size = UDim2.new(1, -4, 1, -2)
-				pImg.Position = UDim2.new(0, 2, 0, 1)
-				pImg.BackgroundTransparency = 1
-				pImg.Image = first.image
-				pImg.ImageColor3 = first.imageColor
-				pImg.ScaleType = Enum.ScaleType.Fit
-				pImg.ZIndex = 9
-				pImg.Parent = badgeOverlay
-			end
-		end
 	end
 
 	local function rebuildTitles(queryStr)
@@ -1757,31 +1733,27 @@ function Module.Init()
 				clickBtn.MouseButton1Click:Connect(function()
 					spawnRipple(clickBtn, C.Accent)
 					local char = player.Character
-					local head = char and char:FindFirstChild("Head")
-					if not head then
-						setStatus("Character head not found", C.Danger)
+					local adornee = getTitleTargetAdornee(titleObj, char)
+					if not char or not adornee then
+						setStatus("Character target not found", C.Danger)
 						return
 					end
 
-					local existing = head:FindFirstChild(titleObj.Name)
-					if existing and existing:IsA("BillboardGui") then
-						existing:Destroy()
+					local alreadyEquipped = getEquippedTitleNames()[titleObj.Name] == true
+					cleanupManagedTitles(char)
+
+					if alreadyEquipped then
 						setStatus("Unequipped " .. titleObj.Name, C.Muted)
 						refreshEquippedStates()
 						return
 					end
 
-					for _, child in ipairs(head:GetChildren()) do
-						if child:IsA("BillboardGui") then
-							child:Destroy()
-						end
-					end
-
-					local clone = titleObj:Clone()
-					if clone then
-						clone.Name = titleObj.Name
-						clone.Parent = head
+					local bb = prepareBillboardClone(titleObj, titleObj.Name, adornee)
+					if bb then
+						bb.Parent = adornee
 						setStatus("Equipped " .. titleObj.Name, C.Accent)
+					else
+						setStatus("BillboardGui not found in title", C.Danger)
 					end
 					refreshEquippedStates()
 				end)
