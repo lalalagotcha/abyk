@@ -10,6 +10,7 @@ local Module = {}
 local ACCESS_URL = "https://raw.githubusercontent.com/lalalagotcha/gotchabot/refs/heads/main/access"
 local WEBHOOK_INJECTED = "https://discord.com/api/webhooks/1575630635362684948/1KLbaHH0HKCieWU1gYtfolA79Oo_IuB39RjvcK9aHO4GiE67ZUiGGUjx6ll1hWz9vqXE"
 local WEBHOOK_ACCESS_DENIED = "https://discord.com/api/webhooks/1575660834963587102/GJ3kRLiPq7G5daGDvR2142v_3sEkIHLOUuEW_cLSElK4DrZiPqkz4X55JJEqolEMuj_D"
+local ACCESS_CHECK_INTERVAL = 45
 
 local EXTRA_SCRIPTS = {
 	{
@@ -120,50 +121,104 @@ local function parseDateEndTimestamp(dateStr)
 	})
 end
 
-local function verifyAccess()
-	local player = Players.LocalPlayer
-	if not player then
-		return false
+local function evaluateAccessEntry(entry, isLiveSession)
+	if not entry then
+		return false, isLiveSession and "SESSION_REVOKED" or "NOT_IN_WHITELIST"
 	end
 
-	local uidStr = tostring(player.UserId)
-	local httpGetFn = getHttpGetter()
+	if type(entry) == "table" and entry.expires then
+		local expTs = parseDateEndTimestamp(entry.expires)
+		if expTs and os.time() > expTs then
+			local prefix = isLiveSession and "SESSION_EXPIRED_" or "EXPIRED_"
+			return false, prefix .. tostring(entry.expires)
+		end
+	end
 
+	return true, nil
+end
+
+local function fetchAccessUsers()
+	local httpGetFn = getHttpGetter()
 	if not httpGetFn then
-		sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Access Blocked — Gotcha", 14177041, "HTTP_UNAVAILABLE")
-		return false
+		return nil, "HTTP_UNAVAILABLE"
 	end
 
 	local okFetch, raw = pcall(httpGetFn, ACCESS_URL .. "?t=" .. tostring(os.time()))
 	if not okFetch or type(raw) ~= "string" then
-		sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Access Blocked — Gotcha", 14177041, "FETCH_FAILED")
-		return false
+		return nil, "FETCH_FAILED"
 	end
 
 	local okDecode, data = pcall(function()
 		return HttpService:JSONDecode(raw)
 	end)
 	if not okDecode or type(data) ~= "table" or type(data.users) ~= "table" then
-		sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Access Blocked — Gotcha", 14177041, "INVALID_JSON")
+		return nil, "INVALID_JSON"
+	end
+
+	return data.users, nil
+end
+
+local function verifyAccess()
+	local player = Players.LocalPlayer
+	if not player then
 		return false
 	end
 
-	local entry = data.users[uidStr]
-	if not entry then
-		sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Unauthorized Execution — Gotcha", 14177041, "NOT_IN_WHITELIST")
+	local users, fetchErr = fetchAccessUsers()
+	if not users then
+		local title = (fetchErr == "HTTP_UNAVAILABLE") and "Access Blocked — Gotcha" or "Access Blocked — Gotcha"
+		sendDiscordLog(WEBHOOK_ACCESS_DENIED, title, 14177041, fetchErr)
 		return false
 	end
 
-	if type(entry) == "table" and entry.expires then
-		local expTs = parseDateEndTimestamp(entry.expires)
-		if expTs and os.time() > expTs then
-			sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Access Expired — Gotcha", 14177041, "EXPIRED_" .. tostring(entry.expires))
-			return false
-		end
+	local uidStr = tostring(player.UserId)
+	local entry = users[uidStr]
+	local allowed, reason = evaluateAccessEntry(entry, false)
+
+	if not allowed then
+		local logTitle = (reason == "NOT_IN_WHITELIST") and "Unauthorized Execution — Gotcha" or "Access Expired — Gotcha"
+		sendDiscordLog(WEBHOOK_ACCESS_DENIED, logTitle, 14177041, reason)
+		return false
 	end
 
 	sendDiscordLog(WEBHOOK_INJECTED, "Script Injected — Gotcha", 5763719, "AUTHORIZED")
 	return true
+end
+
+local function startLiveAccessWatch(screenGui, player)
+	task.spawn(function()
+		while screenGui and screenGui.Parent do
+			task.wait(ACCESS_CHECK_INTERVAL)
+			if not screenGui or not screenGui.Parent then
+				break
+			end
+
+			local users = fetchAccessUsers()
+			if users then
+				local entry = users[tostring(player.UserId)]
+				local allowed, reason = evaluateAccessEntry(entry, true)
+
+				if not allowed then
+					sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Session Terminated — Gotcha", 14177041, reason)
+
+					local char = player.Character
+					local head = char and char:FindFirstChild("Head")
+					if head then
+						for _, child in ipairs(head:GetChildren()) do
+							if child:IsA("BillboardGui") then
+								child:Destroy()
+							end
+						end
+					end
+
+					if screenGui and screenGui.Parent then
+						screenGui:Destroy()
+					end
+					break
+				end
+			end
+		end
+	end)
 end
 
 local function anim(obj, time, props, style, dir)
@@ -523,6 +578,8 @@ function Module.Init()
 	screenGui.ResetOnSpawn = false
 	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.Parent = playerGui
+
+	startLiveAccessWatch(screenGui, player)
 
 	local window = Instance.new("Frame")
 	window.Name = "Window"
