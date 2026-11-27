@@ -466,6 +466,50 @@ local function getTitleTargetAdornee(titleInstance, character)
 	return character and character:FindFirstChild("Head")
 end
 
+local function collectTitleVisualElements(titleInstance)
+	local sourceBillboard = findPrimaryBillboard(titleInstance)
+	if not sourceBillboard then
+		return {}
+	end
+
+	local elements = {}
+	for _, desc in ipairs(sourceBillboard:GetDescendants()) do
+		if desc:IsA("TextLabel") then
+			local grad = desc:FindFirstChildOfClass("UIGradient")
+			local stroke = desc:FindFirstChildOfClass("UIStroke")
+			table.insert(elements, {
+				kind = "Text",
+				text = desc.Text,
+				textColor = desc.TextColor3,
+				strokeColor = stroke and stroke.Color or desc.TextStrokeColor3,
+				strokeTransparency = stroke and stroke.Transparency or desc.TextStrokeTransparency,
+				font = desc.Font,
+				gradient = grad and grad:Clone() or nil,
+				order = desc.LayoutOrder
+			})
+		elseif (desc:IsA("ImageLabel") or desc:IsA("ImageButton")) and desc.Image ~= "" then
+			local grad = desc:FindFirstChildOfClass("UIGradient")
+			table.insert(elements, {
+				kind = "Image",
+				image = desc.Image,
+				imageColor = desc.ImageColor3,
+				scaleType = desc.ScaleType,
+				gradient = grad and grad:Clone() or nil,
+				order = desc.LayoutOrder
+			})
+		end
+	end
+
+	table.sort(elements, function(a, b)
+		if a.order ~= b.order then
+			return a.order < b.order
+		end
+		return a.kind == "Image" and b.kind ~= "Image"
+	end)
+
+	return elements
+end
+
 local function startAmbientParticles(parentFrame, color, count)
 	local holder = Instance.new("Frame")
 	holder.Name = "AmbientParticles"
@@ -1544,63 +1588,90 @@ function Module.Init()
 		end
 	end
 
-	local function attachPreview(previewBox, titleObj, rowButton)
-		local vp = Instance.new("ViewportFrame")
-		vp.Size = UDim2.new(1, 0, 1, 0)
-		vp.BackgroundColor3 = C.Canvas
-		vp.BorderSizePixel = 0
-		vp.Ambient = Color3.fromRGB(220, 220, 230)
-		vp.LightColor = Color3.fromRGB(255, 255, 255)
-		vp.ZIndex = 7
-		vp.Parent = previewBox
+	local function attachPreview(previewBox, titleObj)
+		local inner = Instance.new("Frame")
+		inner.Size = UDim2.new(1, -6, 1, -6)
+		inner.Position = UDim2.new(0, 3, 0, 3)
+		inner.BackgroundTransparency = 1
+		inner.ZIndex = 7
+		inner.Parent = previewBox
 
-		local vpc = Instance.new("UICorner")
-		vpc.CornerRadius = UDim.new(0, 6)
-		vpc.Parent = vp
+		local hList = Instance.new("UIListLayout")
+		hList.FillDirection = Enum.FillDirection.Horizontal
+		hList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		hList.VerticalAlignment = Enum.VerticalAlignment.Center
+		hList.SortOrder = Enum.SortOrder.LayoutOrder
+		hList.Padding = UDim.new(0, 4)
+		hList.Parent = inner
 
-		local cam = Instance.new("Camera")
-		cam.FieldOfView = 34
-		vp.CurrentCamera = cam
-		cam.Parent = vp
-
-		local baseCamCFrame
-		local hoverCamCFrame
-
-		local rig = buildCharacterRig(player.Character)
-		if rig then
-			rig.Parent = vp
-			local head = rig:FindFirstChild("Head")
-			if head then
-				local faceDir = head.CFrame.LookVector.Unit
-				local rightDir = head.CFrame.RightVector.Unit
-				local focusPos = head.Position + Vector3.new(0, 0.45, 0)
-				local camPos = focusPos + faceDir * 4.55 + Vector3.new(0, 0.16, 0)
-				local tiltedPos = focusPos + faceDir * 4.15 + rightDir * 0.52 + Vector3.new(0, 0.24, 0)
-				baseCamCFrame = CFrame.lookAt(camPos, focusPos)
-				hoverCamCFrame = CFrame.lookAt(tiltedPos, focusPos)
-
-				local previewBillboard = prepareBillboardClone(titleObj, titleObj.Name, head)
-				if previewBillboard then
-					previewBillboard.AlwaysOnTop = false
-					previewBillboard.Parent = vp
-				end
-			else
-				baseCamCFrame = CFrame.lookAt(Vector3.new(0, 1.5, -4.5), Vector3.new(0, 1.3, 0))
-				hoverCamCFrame = CFrame.lookAt(Vector3.new(0.45, 1.6, -4.1), Vector3.new(0, 1.3, 0))
-			end
-		else
-			baseCamCFrame = CFrame.lookAt(Vector3.new(0, 1.5, -4.5), Vector3.new(0, 1.3, 0))
-			hoverCamCFrame = baseCamCFrame
+		local elements = collectTitleVisualElements(titleObj)
+		if #elements == 0 then
+			local fallback = Instance.new("TextLabel")
+			fallback.Size = UDim2.new(1, 0, 1, 0)
+			fallback.BackgroundTransparency = 1
+			fallback.Text = titleObj.Name
+			fallback.TextColor3 = C.Text
+			fallback.TextSize = 11
+			fallback.Font = Enum.Font.GothamMedium
+			fallback.TextTruncate = Enum.TextTruncate.AtEnd
+			fallback.ZIndex = 8
+			fallback.Parent = inner
+			return
 		end
 
-		cam.CFrame = baseCamCFrame
+		local textCount = 0
+		local imageCount = 0
+		for _, el in ipairs(elements) do
+			if el.kind == "Text" and el.text ~= "" then
+				textCount += 1
+			elseif el.kind == "Image" then
+				imageCount += 1
+			end
+		end
 
-		rowButton.MouseEnter:Connect(function()
-			anim(cam, 0.22, { CFrame = hoverCamCFrame })
-		end)
-		rowButton.MouseLeave:Connect(function()
-			anim(cam, 0.22, { CFrame = baseCamCFrame })
-		end)
+		local iconWidth = math.min(26, math.max(16, math.floor(inner.AbsoluteSize.Y * 0.8)))
+		local reservedIconsWidth = imageCount * (iconWidth + 4)
+
+		for idx, el in ipairs(elements) do
+			if el.kind == "Image" then
+				local img = Instance.new("ImageLabel")
+				img.Size = UDim2.new(0, iconWidth, 0, iconWidth)
+				img.BackgroundTransparency = 1
+				img.Image = el.image
+				img.ImageColor3 = el.imageColor
+				img.ScaleType = el.scaleType or Enum.ScaleType.Fit
+				img.LayoutOrder = idx
+				img.ZIndex = 8
+				img.Parent = inner
+				if el.gradient then
+					el.gradient.Parent = img
+				end
+			elseif el.kind == "Text" and el.text ~= "" then
+				local lbl = Instance.new("TextLabel")
+				local share = textCount > 0 and (1 / textCount) or 1
+				lbl.Size = UDim2.new(share, -math.floor(reservedIconsWidth / math.max(1, textCount)), 1, 0)
+				lbl.BackgroundTransparency = 1
+				lbl.Text = el.text
+				lbl.TextColor3 = el.textColor
+				lbl.TextStrokeColor3 = el.strokeColor
+				lbl.TextStrokeTransparency = el.strokeTransparency
+				lbl.Font = el.font
+				lbl.TextScaled = true
+				lbl.TextTruncate = Enum.TextTruncate.AtEnd
+				lbl.LayoutOrder = idx
+				lbl.ZIndex = 8
+				lbl.Parent = inner
+
+				local maxScale = Instance.new("UITextSizeConstraint")
+				maxScale.MaxTextSize = 16
+				maxScale.MinTextSize = 8
+				maxScale.Parent = lbl
+
+				if el.gradient then
+					el.gradient.Parent = lbl
+				end
+			end
+		end
 	end
 
 	local function rebuildTitles(queryStr)
@@ -1660,7 +1731,7 @@ function Module.Init()
 				rowStroke.Parent = row
 
 				local previewBox = Instance.new("Frame")
-				previewBox.Size = UDim2.new(0, 74, 1, -8)
+				previewBox.Size = UDim2.new(0, 128, 1, -8)
 				previewBox.Position = UDim2.new(0, 4, 0, 4)
 				previewBox.BackgroundColor3 = C.Canvas
 				previewBox.BorderSizePixel = 0
@@ -1673,8 +1744,8 @@ function Module.Init()
 				previewStroke.Parent = previewBox
 
 				local nameLbl = Instance.new("TextLabel")
-				nameLbl.Size = UDim2.new(1, -155, 1, 0)
-				nameLbl.Position = UDim2.new(0, 86, 0, 0)
+				nameLbl.Size = UDim2.new(1, -206, 1, 0)
+				nameLbl.Position = UDim2.new(0, 140, 0, 0)
 				nameLbl.BackgroundTransparency = 1
 				nameLbl.Text = titleObj.Name
 				nameLbl.TextColor3 = C.Text
@@ -1706,7 +1777,7 @@ function Module.Init()
 				clickBtn.ZIndex = 10
 				clickBtn.Parent = row
 
-				attachPreview(previewBox, titleObj, clickBtn)
+				attachPreview(previewBox, titleObj)
 
 				clickBtn.MouseEnter:Connect(function()
 					local entry = titleRows[titleObj.Name]
