@@ -18,8 +18,6 @@ local DEFAULT_CAPE_SCALE = Vector3.new(0.01, 0.01, 0.01)
 local CAPE_MESH_ROT = CFrame.Angles(0, math.rad(-90), 0)
 local CAPE_MESH_OFFSET = CFrame.new(-0.4, -2.2, 0)
 
-local MANAGED_TITLE_ATTR = "GotchaEquippedTitle"
-
 local CAPE_CFG = {
 	length        = 2.5,
 	anchor        = CFrame.new(0, 1, 0.5),
@@ -231,17 +229,6 @@ local function verifyAccess()
 	return true
 end
 
-local function cleanupManagedTitles(rootInstance)
-	if not rootInstance then
-		return
-	end
-	for _, desc in ipairs(rootInstance:GetDescendants()) do
-		if desc:IsA("BillboardGui") and desc:GetAttribute(MANAGED_TITLE_ATTR) == true then
-			desc:Destroy()
-		end
-	end
-end
-
 local function startLiveAccessWatch(screenGui, player, onCleanup)
 	task.spawn(function()
 		local nextCheckAt = os.clock() + ACCESS_CHECK_INTERVAL
@@ -266,8 +253,14 @@ local function startLiveAccessWatch(screenGui, player, onCleanup)
 							pcall(onCleanup)
 						end
 
-						if player.Character then
-							cleanupManagedTitles(player.Character)
+						local char = player.Character
+						local head = char and char:FindFirstChild("Head")
+						if head then
+							for _, child in ipairs(head:GetChildren()) do
+								if child:IsA("BillboardGui") and child:GetAttribute("GotchaEquippedTitle") then
+									child:Destroy()
+								end
+							end
 						end
 
 						if screenGui and screenGui.Parent then
@@ -422,92 +415,64 @@ local function buildCharacterRig(sourceChar)
 	return clone
 end
 
-local function findPrimaryBillboard(titleInstance)
+local function extractTitleVisuals(titleInstance)
+	local items = {}
 	if not titleInstance then
-		return nil
-	end
-	if titleInstance:IsA("BillboardGui") then
-		return titleInstance
-	end
-	return titleInstance:FindFirstChildWhichIsA("BillboardGui", true)
-end
-
-local function prepareBillboardClone(titleInstance, titleName, adorneePart)
-	local sourceBillboard = findPrimaryBillboard(titleInstance)
-	if not sourceBillboard then
-		return nil
+		return items
 	end
 
-	local bb = sourceBillboard:Clone()
-	bb.Name = titleName
-	bb.Adornee = adorneePart
-	bb.Enabled = true
-	bb:SetAttribute(MANAGED_TITLE_ATTR, true)
+	local source = titleInstance:IsA("BillboardGui") and titleInstance or titleInstance:FindFirstChildWhichIsA("BillboardGui", true)
+	if not source then
+		return items
+	end
 
-	for _, desc in ipairs(bb:GetDescendants()) do
-		if desc:IsA("Script") or desc:IsA("LocalScript") or desc:IsA("ModuleScript") then
-			desc:Destroy()
-		elseif desc:IsA("GuiObject") then
-			desc.Visible = true
+	local function getLayoutOrder(inst, fallback)
+		local ok, val = pcall(function() return inst.LayoutOrder end)
+		return (ok and type(val) == "number") and val or fallback
+	end
+
+	for idx, child in ipairs(source:GetDescendants()) do
+		if child:IsA("ImageLabel") or child:IsA("ImageButton") then
+			local rawImg = tostring(child.Image or ""):gsub("^%s+", ""):gsub("%s+$", "")
+			if rawImg ~= "" then
+				local normalizedImg = normalizeAssetId(rawImg, rawImg)
+				local grad = child:FindFirstChildOfClass("UIGradient")
+				table.insert(items, {
+					kind = "Image",
+					image = normalizedImg,
+					imageColor = child.ImageColor3,
+					imageTransparency = child.ImageTransparency,
+					gradient = grad and grad:Clone() or nil,
+					order = getLayoutOrder(child, idx)
+				})
+			end
+		elseif child:IsA("TextLabel") then
+			local txt = tostring(child.Text or "")
+			if txt ~= "" then
+				local grad = child:FindFirstChildOfClass("UIGradient")
+				table.insert(items, {
+					kind = "Text",
+					text = txt,
+					textColor = child.TextColor3,
+					textTransparency = child.TextTransparency,
+					strokeColor = child.TextStrokeColor3,
+					strokeTransparency = child.TextStrokeTransparency,
+					font = child.Font,
+					gradient = grad and grad:Clone() or nil,
+					order = getLayoutOrder(child, idx)
+				})
+			end
 		end
 	end
 
-	return bb
-end
-
-local function getTitleTargetAdornee(titleInstance, character)
-	local sourceBillboard = findPrimaryBillboard(titleInstance)
-	if sourceBillboard and sourceBillboard.Adornee and sourceBillboard.Adornee:IsA("BasePart") and character then
-		local matched = character:FindFirstChild(sourceBillboard.Adornee.Name, true)
-		if matched and matched:IsA("BasePart") then
-			return matched
-		end
-	end
-	return character and character:FindFirstChild("Head")
-end
-
-local function collectTitleVisualElements(titleInstance)
-	local sourceBillboard = findPrimaryBillboard(titleInstance)
-	if not sourceBillboard then
-		return {}
-	end
-
-	local elements = {}
-	for _, desc in ipairs(sourceBillboard:GetDescendants()) do
-		if desc:IsA("TextLabel") then
-			local grad = desc:FindFirstChildOfClass("UIGradient")
-			local stroke = desc:FindFirstChildOfClass("UIStroke")
-			table.insert(elements, {
-				kind = "Text",
-				text = desc.Text,
-				textColor = desc.TextColor3,
-				strokeColor = stroke and stroke.Color or desc.TextStrokeColor3,
-				strokeTransparency = stroke and stroke.Transparency or desc.TextStrokeTransparency,
-				font = desc.Font,
-				gradient = grad and grad:Clone() or nil,
-				order = desc.LayoutOrder
-			})
-		elseif (desc:IsA("ImageLabel") or desc:IsA("ImageButton")) and desc.Image ~= "" then
-			local grad = desc:FindFirstChildOfClass("UIGradient")
-			table.insert(elements, {
-				kind = "Image",
-				image = desc.Image,
-				imageColor = desc.ImageColor3,
-				scaleType = desc.ScaleType,
-				gradient = grad and grad:Clone() or nil,
-				order = desc.LayoutOrder
-			})
-		end
-	end
-
-	table.sort(elements, function(a, b)
+	table.sort(items, function(a, b)
 		if a.order ~= b.order then
 			return a.order < b.order
 		end
-		return a.kind == "Image" and b.kind ~= "Image"
+		return a.kind < b.kind
 	end)
 
-	return elements
+	return items
 end
 
 local function startAmbientParticles(parentFrame, color, count)
@@ -848,10 +813,13 @@ local function createCapeController(player)
 	end)
 
 	function controller.setTextureId(newTextureId)
-		controller.meshId = DEFAULT_CAPE_MESH_ID
 		controller.textureId = normalizeAssetId(newTextureId, DEFAULT_CAPE_TEXTURE_ID)
-		if controller.equipped and player.Character then
-			attachToCharacter(player.Character)
+		if controller.capePart then
+			local sm = controller.capePart:FindFirstChildOfClass("SpecialMesh")
+			if sm then
+				sm.MeshId = controller.meshId
+				sm.TextureId = controller.textureId
+			end
 		end
 		if controller.onStateChanged then
 			controller.onStateChanged()
@@ -1556,10 +1524,11 @@ function Module.Init()
 	local function getEquippedTitleNames()
 		local equipped = {}
 		local char = player.Character
-		if char then
-			for _, desc in ipairs(char:GetDescendants()) do
-				if desc:IsA("BillboardGui") and desc:GetAttribute(MANAGED_TITLE_ATTR) == true then
-					equipped[desc.Name] = true
+		local head = char and char:FindFirstChild("Head")
+		if head then
+			for _, child in ipairs(head:GetChildren()) do
+				if child:IsA("BillboardGui") and child:GetAttribute("GotchaEquippedTitle") then
+					equipped[child.Name] = true
 				end
 			end
 		end
@@ -1588,87 +1557,80 @@ function Module.Init()
 		end
 	end
 
-	local function attachPreview(previewBox, titleObj)
-		local inner = Instance.new("Frame")
-		inner.Size = UDim2.new(1, -6, 1, -6)
-		inner.Position = UDim2.new(0, 3, 0, 3)
-		inner.BackgroundTransparency = 1
-		inner.ZIndex = 7
-		inner.Parent = previewBox
-
-		local hList = Instance.new("UIListLayout")
-		hList.FillDirection = Enum.FillDirection.Horizontal
-		hList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		hList.VerticalAlignment = Enum.VerticalAlignment.Center
-		hList.SortOrder = Enum.SortOrder.LayoutOrder
-		hList.Padding = UDim.new(0, 4)
-		hList.Parent = inner
-
-		local elements = collectTitleVisualElements(titleObj)
-		if #elements == 0 then
-			local fallback = Instance.new("TextLabel")
-			fallback.Size = UDim2.new(1, 0, 1, 0)
-			fallback.BackgroundTransparency = 1
-			fallback.Text = titleObj.Name
-			fallback.TextColor3 = C.Text
-			fallback.TextSize = 11
-			fallback.Font = Enum.Font.GothamMedium
-			fallback.TextTruncate = Enum.TextTruncate.AtEnd
-			fallback.ZIndex = 8
-			fallback.Parent = inner
-			return
-		end
-
-		local textCount = 0
-		local imageCount = 0
-		for _, el in ipairs(elements) do
-			if el.kind == "Text" and el.text ~= "" then
-				textCount += 1
-			elseif el.kind == "Image" then
-				imageCount += 1
+	local function populateTitlePreview(previewBox, titleObj)
+		for _, child in ipairs(previewBox:GetChildren()) do
+			if not child:IsA("UICorner") and not child:IsA("UIStroke") then
+				child:Destroy()
 			end
 		end
 
-		local iconWidth = math.min(26, math.max(16, math.floor(inner.AbsoluteSize.Y * 0.8)))
-		local reservedIconsWidth = imageCount * (iconWidth + 4)
+		local rowContainer = Instance.new("Frame")
+		rowContainer.Size = UDim2.new(1, -6, 1, -6)
+		rowContainer.Position = UDim2.new(0, 3, 0, 3)
+		rowContainer.BackgroundTransparency = 1
+		rowContainer.ClipsDescendants = true
+		rowContainer.ZIndex = 7
+		rowContainer.Parent = previewBox
 
-		for idx, el in ipairs(elements) do
-			if el.kind == "Image" then
+		local listLayout = Instance.new("UIListLayout")
+		listLayout.FillDirection = Enum.FillDirection.Horizontal
+		listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		listLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+		listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		listLayout.Padding = UDim.new(0, 4)
+		listLayout.Parent = rowContainer
+
+		local visuals = extractTitleVisuals(titleObj)
+		if #visuals == 0 then
+			local fallbackLbl = Instance.new("TextLabel")
+			fallbackLbl.Size = UDim2.new(1, 0, 1, 0)
+			fallbackLbl.BackgroundTransparency = 1
+			fallbackLbl.Text = titleObj.Name
+			fallbackLbl.TextColor3 = C.Muted
+			fallbackLbl.TextSize = 10
+			fallbackLbl.Font = Enum.Font.Code
+			fallbackLbl.TextTruncate = Enum.TextTruncate.AtEnd
+			fallbackLbl.ZIndex = 8
+			fallbackLbl.Parent = rowContainer
+			return
+		end
+
+		for i, item in ipairs(visuals) do
+			if item.kind == "Image" then
 				local img = Instance.new("ImageLabel")
-				img.Size = UDim2.new(0, iconWidth, 0, iconWidth)
+				img.Size = UDim2.new(0, 22, 0, 22)
 				img.BackgroundTransparency = 1
-				img.Image = el.image
-				img.ImageColor3 = el.imageColor
-				img.ScaleType = el.scaleType or Enum.ScaleType.Fit
-				img.LayoutOrder = idx
+				img.Image = item.image
+				img.ImageColor3 = item.imageColor
+				img.ImageTransparency = item.imageTransparency
+				img.ScaleType = Enum.ScaleType.Fit
+				img.LayoutOrder = i
 				img.ZIndex = 8
-				img.Parent = inner
-				if el.gradient then
-					el.gradient.Parent = img
+				img.Parent = rowContainer
+
+				if item.gradient then
+					item.gradient.Parent = img
 				end
-			elseif el.kind == "Text" and el.text ~= "" then
+			elseif item.kind == "Text" then
 				local lbl = Instance.new("TextLabel")
-				local share = textCount > 0 and (1 / textCount) or 1
-				lbl.Size = UDim2.new(share, -math.floor(reservedIconsWidth / math.max(1, textCount)), 1, 0)
+				lbl.AutomaticSize = Enum.AutomaticSize.X
+				lbl.Size = UDim2.new(0, 0, 1, 0)
 				lbl.BackgroundTransparency = 1
-				lbl.Text = el.text
-				lbl.TextColor3 = el.textColor
-				lbl.TextStrokeColor3 = el.strokeColor
-				lbl.TextStrokeTransparency = el.strokeTransparency
-				lbl.Font = el.font
-				lbl.TextScaled = true
-				lbl.TextTruncate = Enum.TextTruncate.AtEnd
-				lbl.LayoutOrder = idx
+				lbl.Text = item.text
+				lbl.TextColor3 = item.textColor
+				lbl.TextTransparency = item.textTransparency
+				lbl.TextStrokeColor3 = item.strokeColor
+				lbl.TextStrokeTransparency = item.strokeTransparency
+				lbl.Font = item.font
+				lbl.TextSize = 12
+				lbl.TextXAlignment = Enum.TextXAlignment.Center
+				lbl.TextYAlignment = Enum.TextYAlignment.Center
+				lbl.LayoutOrder = i
 				lbl.ZIndex = 8
-				lbl.Parent = inner
+				lbl.Parent = rowContainer
 
-				local maxScale = Instance.new("UITextSizeConstraint")
-				maxScale.MaxTextSize = 16
-				maxScale.MinTextSize = 8
-				maxScale.Parent = lbl
-
-				if el.gradient then
-					el.gradient.Parent = lbl
+				if item.gradient then
+					item.gradient.Parent = lbl
 				end
 			end
 		end
@@ -1677,14 +1639,13 @@ function Module.Init()
 	local function rebuildTitles(queryStr)
 		table.clear(titleRows)
 		for _, child in ipairs(titlesList:GetChildren()) do
-			if child:IsA("GuiObject") then
+			if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
 				child:Destroy()
 			end
 		end
 
 		if not characterTitles then
 			local emptyLbl = Instance.new("TextLabel")
-			emptyLbl.Name = "MissingTitlesFolder"
 			emptyLbl.Size = UDim2.new(1, -12, 0, 28)
 			emptyLbl.BackgroundTransparency = 1
 			emptyLbl.Text = "CharacterTitles folder not found"
@@ -1713,7 +1674,7 @@ function Module.Init()
 
 				local row = Instance.new("Frame")
 				row.Name = titleObj.Name
-				row.Size = UDim2.new(1, 0, 0, 56)
+				row.Size = UDim2.new(1, 0, 0, 44)
 				row.BackgroundColor3 = isEq and C.RowEquipped or C.Row
 				row.BackgroundTransparency = 0.16
 				row.BorderSizePixel = 0
@@ -1731,10 +1692,11 @@ function Module.Init()
 				rowStroke.Parent = row
 
 				local previewBox = Instance.new("Frame")
-				previewBox.Size = UDim2.new(0, 128, 1, -8)
+				previewBox.Size = UDim2.new(0, 108, 1, -8)
 				previewBox.Position = UDim2.new(0, 4, 0, 4)
 				previewBox.BackgroundColor3 = C.Canvas
 				previewBox.BorderSizePixel = 0
+				previewBox.ClipsDescendants = true
 				previewBox.ZIndex = 7
 				previewBox.Parent = row
 
@@ -1743,9 +1705,11 @@ function Module.Init()
 				previewStroke.Thickness = 1
 				previewStroke.Parent = previewBox
 
+				populateTitlePreview(previewBox, titleObj)
+
 				local nameLbl = Instance.new("TextLabel")
-				nameLbl.Size = UDim2.new(1, -206, 1, 0)
-				nameLbl.Position = UDim2.new(0, 140, 0, 0)
+				nameLbl.Size = UDim2.new(1, -188, 1, 0)
+				nameLbl.Position = UDim2.new(0, 120, 0, 0)
 				nameLbl.BackgroundTransparency = 1
 				nameLbl.Text = titleObj.Name
 				nameLbl.TextColor3 = C.Text
@@ -1777,8 +1741,6 @@ function Module.Init()
 				clickBtn.ZIndex = 10
 				clickBtn.Parent = row
 
-				attachPreview(previewBox, titleObj)
-
 				clickBtn.MouseEnter:Connect(function()
 					local entry = titleRows[titleObj.Name]
 					local activeEq = entry and entry.isEquipped
@@ -1804,27 +1766,32 @@ function Module.Init()
 				clickBtn.MouseButton1Click:Connect(function()
 					spawnRipple(clickBtn, C.Accent)
 					local char = player.Character
-					local adornee = getTitleTargetAdornee(titleObj, char)
-					if not char or not adornee then
-						setStatus("Character target not found", C.Danger)
+					local head = char and char:FindFirstChild("Head")
+					if not head then
+						setStatus("Character head not found", C.Danger)
 						return
 					end
 
-					local alreadyEquipped = getEquippedTitleNames()[titleObj.Name] == true
-					cleanupManagedTitles(char)
-
-					if alreadyEquipped then
+					local existing = head:FindFirstChild(titleObj.Name)
+					if existing and existing:IsA("BillboardGui") and existing:GetAttribute("GotchaEquippedTitle") then
+						existing:Destroy()
 						setStatus("Unequipped " .. titleObj.Name, C.Muted)
 						refreshEquippedStates()
 						return
 					end
 
-					local bb = prepareBillboardClone(titleObj, titleObj.Name, adornee)
-					if bb then
-						bb.Parent = adornee
+					for _, child in ipairs(head:GetChildren()) do
+						if child:IsA("BillboardGui") and child:GetAttribute("GotchaEquippedTitle") then
+							child:Destroy()
+						end
+					end
+
+					local clone = titleObj:Clone()
+					if clone then
+						clone.Name = titleObj.Name
+						clone:SetAttribute("GotchaEquippedTitle", true)
+						clone.Parent = head
 						setStatus("Equipped " .. titleObj.Name, C.Accent)
-					else
-						setStatus("BillboardGui not found in title", C.Danger)
 					end
 					refreshEquippedStates()
 				end)
@@ -1852,7 +1819,7 @@ function Module.Init()
 		rebuildTitles(titleFilter.Text)
 	end)
 
-	-- Cape Tab (2 buttons: Equip & Set Texture ID + Preview)
+	-- Cape Tab (2 buttons: Equip & Set Texture + Preview)
 	local capePreviewCard = Instance.new("Frame")
 	capePreviewCard.Size = UDim2.new(1, 0, 0, 148)
 	capePreviewCard.Position = UDim2.new(0, 0, 0, 0)
@@ -1895,7 +1862,7 @@ function Module.Init()
 	capeInfoBadge.Position = UDim2.new(0, 8, 1, -22)
 	capeInfoBadge.BackgroundColor3 = Color3.fromRGB(13, 13, 16)
 	capeInfoBadge.BackgroundTransparency = 0.25
-	capeInfoBadge.Text = "Tex: 106173507337690  •  unequipped"
+	capeInfoBadge.Text = "Texture: 106173507337690  •  unequipped"
 	capeInfoBadge.TextColor3 = C.Muted
 	capeInfoBadge.TextSize = 10
 	capeInfoBadge.Font = Enum.Font.Code
@@ -1952,14 +1919,13 @@ function Module.Init()
 			capeCam.CFrame = CFrame.lookAt(Vector3.new(0.75, 1.1, 7.6), Vector3.new(0, 0.2, 0))
 		end
 
-		local texIdText = string.match(capeController.textureId, "(%d+)$") or capeController.textureId
-		capeInfoBadge.Text = "Tex: " .. texIdText .. "  •  " .. (capeController.equipped and "equipped" or "unequipped")
+		local texText = string.match(capeController.textureId, "(%d+)$") or capeController.textureId
+		capeInfoBadge.Text = "Texture: " .. texText .. "  •  " .. (capeController.equipped and "equipped" or "unequipped")
 		capeInfoBadge.TextColor3 = capeController.equipped and C.Accent or C.Muted
 	end
 
 	capeController.onStateChanged = rebuildCapePreview
 
-	-- Texture ID input bar
 	local capeIdHolder = Instance.new("Frame")
 	capeIdHolder.Size = UDim2.new(1, 0, 0, 32)
 	capeIdHolder.Position = UDim2.new(0, 0, 0, 156)
@@ -2004,7 +1970,6 @@ function Module.Init()
 		anim(capeIdHolder, 0.14, { BackgroundTransparency = 0.45 })
 	end)
 
-	-- 2 main buttons: Equip and Set Texture ID
 	local capeEquipBtn = makeAction(
 		capePage,
 		"Equip Cape",
@@ -2042,8 +2007,8 @@ function Module.Init()
 		spawnRipple(capeApplyIdBtn, C.Accent)
 		capeController.setTextureId(capeIdBox.Text)
 		refreshCapeButtons()
-		local texIdText = string.match(capeController.textureId, "(%d+)$") or capeController.textureId
-		setStatus("Cape texture set to " .. texIdText, C.Accent)
+		local texText = string.match(capeController.textureId, "(%d+)$") or capeController.textureId
+		setStatus("Cape texture set to " .. texText, C.Accent)
 	end)
 
 	player.CharacterAdded:Connect(function()
@@ -2076,7 +2041,7 @@ function Module.Init()
 
 	local function rebuildPlayers(queryStr)
 		for _, child in ipairs(playersList:GetChildren()) do
-			if child:IsA("GuiObject") then
+			if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
 				child:Destroy()
 			end
 		end
