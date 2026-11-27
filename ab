@@ -144,6 +144,7 @@ local function fetchAccessUsers()
 	end
 
 	local okFetch, raw = pcall(httpGetFn, ACCESS_URL .. "?t=" .. tostring(os.time()))
+	print(raw)
 	if not okFetch or type(raw) ~= "string" then
 		return nil, "FETCH_FAILED"
 	end
