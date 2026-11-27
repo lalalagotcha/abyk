@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Module = {}
 
-local ACCESS_URL = "https://raw.githubusercontent.com/lalalagotcha/gotchabot/refs/heads/main/access"
+local ACCESS_URL = "https://raw.githubusercontent.com/lalalagotcha/gotchabot/refs/heads/main/access.json"
 local WEBHOOK_INJECTED = "https://discord.com/api/webhooks/1575630635362684948/1KLbaHH0HKCieWU1gYtfolA79Oo_IuB39RjvcK9aHO4GiE67ZUiGGUjx6ll1hWz9vqXE"
 local WEBHOOK_ACCESS_DENIED = "https://discord.com/api/webhooks/1575660834963587102/GJ3kRLiPq7G5daGDvR2142v_3sEkIHLOUuEW_cLSElK4DrZiPqkz4X55JJEqolEMuj_D"
 local ACCESS_CHECK_INTERVAL = 45
