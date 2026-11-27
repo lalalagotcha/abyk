@@ -1804,4 +1804,4 @@ function Module.Init()
 	end)
 end
 
-return Module
+Module.Init()
