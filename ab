@@ -415,6 +415,13 @@ local function buildCharacterRig(sourceChar)
 	return clone
 end
 
+local function stripRichTextTags(raw)
+	local cleaned = tostring(raw or "")
+	cleaned = cleaned:gsub("<[^>]->", "")
+	cleaned = cleaned:gsub("^%s+", ""):gsub("%s+$", "")
+	return cleaned
+end
+
 local function extractTitleVisuals(titleInstance)
 	local items = {}
 	if not titleInstance then
@@ -447,12 +454,21 @@ local function extractTitleVisuals(titleInstance)
 				})
 			end
 		elseif child:IsA("TextLabel") then
-			local txt = tostring(child.Text or "")
-			if txt ~= "" then
+			local rawTxt = tostring(child.Text or "")
+			local isRich = false
+			local okRich, richVal = pcall(function() return child.RichText end)
+			if okRich and richVal == true then
+				isRich = true
+			elseif string.find(rawTxt, "<font", 1, true) or string.find(rawTxt, "<stroke", 1, true) or string.find(rawTxt, "</", 1, true) then
+				isRich = true
+			end
+
+			local displayTxt = isRich and stripRichTextTags(rawTxt) or rawTxt
+			if displayTxt ~= "" then
 				local grad = child:FindFirstChildOfClass("UIGradient")
 				table.insert(items, {
 					kind = "Text",
-					text = txt,
+					text = displayTxt,
 					textColor = child.TextColor3,
 					textTransparency = child.TextTransparency,
 					strokeColor = child.TextStrokeColor3,
@@ -947,7 +963,6 @@ function Module.Init()
 	clipCorner.CornerRadius = UDim.new(0, 11)
 	clipCorner.Parent = clip
 
-	-- Header
 	local header = Instance.new("Frame")
 	header.Name = "Header"
 	header.Size = UDim2.new(1, 0, 0, HEADER_H)
@@ -1587,18 +1602,30 @@ function Module.Init()
 			fallbackLbl.BackgroundTransparency = 1
 			fallbackLbl.Text = titleObj.Name
 			fallbackLbl.TextColor3 = C.Muted
-			fallbackLbl.TextSize = 10
+			fallbackLbl.TextScaled = true
 			fallbackLbl.Font = Enum.Font.Code
-			fallbackLbl.TextTruncate = Enum.TextTruncate.AtEnd
 			fallbackLbl.ZIndex = 8
 			fallbackLbl.Parent = rowContainer
+
+			local constraint = Instance.new("UITextSizeConstraint")
+			constraint.MinTextSize = 9
+			constraint.MaxTextSize = 14
+			constraint.Parent = fallbackLbl
 			return
+		end
+
+		local hasImage = false
+		for _, item in ipairs(visuals) do
+			if item.kind == "Image" then
+				hasImage = true
+				break
+			end
 		end
 
 		for i, item in ipairs(visuals) do
 			if item.kind == "Image" then
 				local img = Instance.new("ImageLabel")
-				img.Size = UDim2.new(0, 22, 0, 22)
+				img.Size = UDim2.new(0, 24, 0, 24)
 				img.BackgroundTransparency = 1
 				img.Image = item.image
 				img.ImageColor3 = item.imageColor
@@ -1622,12 +1649,17 @@ function Module.Init()
 				lbl.TextStrokeColor3 = item.strokeColor
 				lbl.TextStrokeTransparency = item.strokeTransparency
 				lbl.Font = item.font
-				lbl.TextSize = 12
+				lbl.TextScaled = true
 				lbl.TextXAlignment = Enum.TextXAlignment.Center
 				lbl.TextYAlignment = Enum.TextYAlignment.Center
 				lbl.LayoutOrder = i
 				lbl.ZIndex = 8
 				lbl.Parent = rowContainer
+
+				local constraint = Instance.new("UITextSizeConstraint")
+				constraint.MinTextSize = 10
+				constraint.MaxTextSize = hasImage and 15 or 17
+				constraint.Parent = lbl
 
 				if item.gradient then
 					item.gradient.Parent = lbl
@@ -1674,7 +1706,7 @@ function Module.Init()
 
 				local row = Instance.new("Frame")
 				row.Name = titleObj.Name
-				row.Size = UDim2.new(1, 0, 0, 44)
+				row.Size = UDim2.new(1, 0, 0, 48)
 				row.BackgroundColor3 = isEq and C.RowEquipped or C.Row
 				row.BackgroundTransparency = 0.16
 				row.BorderSizePixel = 0
@@ -1692,7 +1724,7 @@ function Module.Init()
 				rowStroke.Parent = row
 
 				local previewBox = Instance.new("Frame")
-				previewBox.Size = UDim2.new(0, 108, 1, -8)
+				previewBox.Size = UDim2.new(0, 132, 1, -8)
 				previewBox.Position = UDim2.new(0, 4, 0, 4)
 				previewBox.BackgroundColor3 = C.Canvas
 				previewBox.BorderSizePixel = 0
@@ -1708,8 +1740,8 @@ function Module.Init()
 				populateTitlePreview(previewBox, titleObj)
 
 				local nameLbl = Instance.new("TextLabel")
-				nameLbl.Size = UDim2.new(1, -188, 1, 0)
-				nameLbl.Position = UDim2.new(0, 120, 0, 0)
+				nameLbl.Size = UDim2.new(1, -212, 1, 0)
+				nameLbl.Position = UDim2.new(0, 144, 0, 0)
 				nameLbl.BackgroundTransparency = 1
 				nameLbl.Text = titleObj.Name
 				nameLbl.TextColor3 = C.Text
@@ -1819,7 +1851,7 @@ function Module.Init()
 		rebuildTitles(titleFilter.Text)
 	end)
 
-	-- Cape Tab (2 buttons: Equip & Set Texture + Preview)
+	-- Cape Tab
 	local capePreviewCard = Instance.new("Frame")
 	capePreviewCard.Size = UDim2.new(1, 0, 0, 148)
 	capePreviewCard.Position = UDim2.new(0, 0, 0, 0)
