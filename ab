@@ -144,7 +144,6 @@ local function fetchAccessUsers()
 	end
 
 	local okFetch, raw = pcall(httpGetFn, ACCESS_URL .. "?t=" .. tostring(os.time()))
-	print(raw)
 	if not okFetch or type(raw) ~= "string" then
 		return nil, "FETCH_FAILED"
 	end
@@ -152,6 +151,9 @@ local function fetchAccessUsers()
 	local okDecode, data = pcall(function()
 		return HttpService:JSONDecode(raw)
 	end)
+
+	print("okDecode:", okDecode, "type(data):", type(data), "type(users):", type(data) == "table" and type(data.users))
+
 	if not okDecode or type(data) ~= "table" or type(data.users) ~= "table" then
 		return nil, "INVALID_JSON"
 	end
