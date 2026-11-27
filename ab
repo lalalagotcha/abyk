@@ -152,8 +152,6 @@ local function fetchAccessUsers()
 		return HttpService:JSONDecode(raw)
 	end)
 
-	print("okDecode:", okDecode, "type(data):", type(data), "type(users):", type(data) == "table" and type(data.users))
-
 	if not okDecode or type(data) ~= "table" or type(data.users) ~= "table" then
 		return nil, "INVALID_JSON"
 	end
