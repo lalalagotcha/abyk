@@ -24,7 +24,7 @@ local function AddTitle(name, imageId, imageColor)
 	})
 end
 
-AddCape("Old COTV", "81447088984808")
+AddCape("Old COTV", "96758485526575")
 
 --AddTitle("VIP Crest", "333333333")
 --AddTitle("Shadow Emblem", "444444444", Color3.fromRGB(200, 230, 255))
