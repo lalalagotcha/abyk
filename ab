@@ -1,4 +1,3 @@
-local _G_S = game
 local _0xS1 = _G_S:GetService("Players")
 local _0xS2 = _G_S:GetService("ReplicatedStorage")
 local _0xS3 = _G_S:GetService("UserInputService")
