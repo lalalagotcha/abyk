@@ -1130,8 +1130,27 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x50eE6F65[_0x113dcaED]:Destroy()
 	end
 
-	-- Регистрация пользовательских титулов (картинок) из CUSTOM_TITLES в папку титулов
+	local function findTemplateBillboard(folder)
+		if not folder then return nil end
+		local firstBill = nil
+		for _, child in ipairs(folder:GetChildren()) do
+			if not child:GetAttribute("IsCustomAddedTitle") then
+				local bGui = child:IsA(_0xD(68)) and child or child:FindFirstChildWhichIsA(_0xD(68), true)
+				if bGui then
+					if not firstBill then
+						firstBill = bGui
+					end
+					if bGui:FindFirstChildWhichIsA(_0xD(72), true) or bGui:FindFirstChildWhichIsA(_0xD(73), true) then
+						return bGui
+					end
+				end
+			end
+		end
+		return firstBill
+	end
+
 	local customTitleMap = {}
+	local templateBillboard = findTemplateBillboard(_0x0117FI9E)
 	for _, ct in ipairs(CUSTOM_TITLES) do
 		customTitleMap[ct.name] = true
 		if _0x0117FI9E then
@@ -1140,21 +1159,44 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				existingCustom:Destroy()
 			end
 			if not _0x0117FI9E:FindFirstChild(ct.name) then
-				local bGui = Instance.new(_0xD(68))
-				bGui.Name = ct.name
-				bGui.Size = UDim2.new(0, 160, 0, 48)
-				bGui.StudsOffset = Vector3.new(0, 2.5, 0)
-				bGui.AlwaysOnTop = true
-				bGui:SetAttribute("IsCustomAddedTitle", true)
+				local bGui
+				if templateBillboard then
+					bGui = templateBillboard:Clone()
+					bGui.Name = ct.name
+					bGui:SetAttribute("IsCustomAddedTitle", true)
 
-				local imgLbl = Instance.new(_0xD(72))
-				imgLbl.Name = "TitleImage"
-				imgLbl.Size = UDim2.new(1, 0, 1, 0)
-				imgLbl.BackgroundTransparency = 1
-				imgLbl.Image = _0xN(ct.imageId, ct.imageId)
-				imgLbl.ImageColor3 = ct.imageColor
-				imgLbl.ScaleType = Enum.ScaleType.Fit
-				imgLbl.Parent = bGui
+					local normalizedImg = _0xN(ct.imageId, ct.imageId)
+					local imgTarget = bGui:FindFirstChildWhichIsA(_0xD(72), true) or bGui:FindFirstChildWhichIsA(_0xD(73), true)
+					if imgTarget then
+						imgTarget.Image = normalizedImg
+						imgTarget.ImageColor3 = ct.imageColor
+					else
+						local imgLbl = Instance.new(_0xD(72))
+						imgLbl.Name = "TitleImage"
+						imgLbl.Size = UDim2.new(1, 0, 1, 0)
+						imgLbl.BackgroundTransparency = 1
+						imgLbl.Image = normalizedImg
+						imgLbl.ImageColor3 = ct.imageColor
+						imgLbl.ScaleType = Enum.ScaleType.Fit
+						imgLbl.Parent = bGui
+					end
+				else
+					bGui = Instance.new(_0xD(68))
+					bGui.Name = ct.name
+					bGui.Size = UDim2.new(0, 160, 0, 48)
+					bGui.StudsOffset = Vector3.new(0, 2.5, 0)
+					bGui.AlwaysOnTop = true
+					bGui:SetAttribute("IsCustomAddedTitle", true)
+
+					local imgLbl = Instance.new(_0xD(72))
+					imgLbl.Name = "TitleImage"
+					imgLbl.Size = UDim2.new(1, 0, 1, 0)
+					imgLbl.BackgroundTransparency = 1
+					imgLbl.Image = _0xN(ct.imageId, ct.imageId)
+					imgLbl.ImageColor3 = ct.imageColor
+					imgLbl.ScaleType = Enum.ScaleType.Fit
+					imgLbl.Parent = bGui
+				end
 
 				bGui.Parent = _0x0117FI9E
 			end
@@ -1723,7 +1765,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		return btn
 	end
 
-	-- Переключатель подвкладок (внутри Titles и Capes)
 	local function createSubTabBar(parent, leftLabel, rightLabel, onSwitch)
 		local bar = Instance.new(_0xD(74))
 		bar.Size = UDim2.new(1, 0, 0, 26)
@@ -1772,9 +1813,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		c2.CornerRadius = UDim.new(0, 5)
 		c2.Parent = b2
 
-		local currentMode = 1
 		local function setMode(mode)
-			currentMode = mode
 			if mode == 1 then
 				_0x10_c8Dl4(b1, 0.14, { BackgroundColor3 = C.Row, BackgroundTransparency = 0, TextColor3 = C.Accent })
 				_0x10_c8Dl4(b2, 0.14, { BackgroundColor3 = C.Surface, BackgroundTransparency = 1, TextColor3 = C.Muted })
@@ -1803,8 +1842,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	local _0xff76Oae6 = _0xIC6Ea_Oe(_0xD(137))
 	local _0xB1875379 = _0xIC6Ea_Oe(_0xD(138))
 
-	-- ==================== TITLES PAGE ====================
-	local titleFilterMode = 1 -- 1 = Game Titles, 2 = Available Titles
+	local titleFilterMode = 1
 	local _0xd8f5A5dc = _0xbF5ld003(_0xA5D71Ie2, _0xD(139))
 	_0xd8f5A5dc.Parent.Position = UDim2.new(0, 0, 0, 32)
 	_0xf673a5DB.searchBox = _0xd8f5A5dc
@@ -2095,7 +2133,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			local emptyLbl = Instance.new(_0xD(69))
 			emptyLbl.Size = UDim2.new(1, -12, 0, 28)
 			emptyLbl.BackgroundTransparency = 1
-			emptyLbl.Text = (titleFilterMode == 2) and "No available titles added yet" or "No titles found"
+			emptyLbl.Text = (titleFilterMode == 2) and "No available titles added" or "No titles found"
 			emptyLbl.TextColor3 = C.Muted
 			emptyLbl.TextSize = 11
 			emptyLbl.Font = Enum.Font.Code
@@ -2119,7 +2157,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x8eb41_7a(_0xd8f5A5dc.Text)
 	end)
 
-	-- ==================== CAPES PAGE ====================
 	local capeCustomView = Instance.new(_0xD(74))
 	capeCustomView.Size = UDim2.new(1, 0, 1, -32)
 	capeCustomView.Position = UDim2.new(0, 0, 0, 32)
@@ -2187,9 +2224,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		for _, item in ipairs(capePresetRows) do
 			local itemDigits = string.match(item.rawId, "%d+") or item.rawId
 			local isActive = (_0xl107ElEf.equipped and currentDigits ~= "" and currentDigits == itemDigits)
+			item.isActive = isActive
 			_0x10_c8Dl4(item.row, 0.14, { BackgroundColor3 = isActive and C.RowEquipped or C.Row })
 			_0x10_c8Dl4(item.stroke, 0.14, { Color = isActive and C.Accent or C.Border })
-			item.statusLbl.Text = isActive and "EQUIPPED" or "EQUIP"
+			item.statusLbl.Text = isActive and _0xD(140) or _0xD(141)
 			item.statusLbl.TextColor3 = isActive and C.Accent or C.Muted
 		end
 	end
@@ -2322,7 +2360,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x77168AA0(_0xD(162) .. texText, C.Accent)
 	end)
 
-	-- Список имеющихся кейпов (Available Capes)
 	local capeSearchBox = _0xbF5ld003(capePresetsView, "Search available capes...")
 	local capeScrollList = _0xfEfd1Dfc(capePresetsView, 36, 4, 6)
 
@@ -2384,13 +2421,22 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				statusLbl.Size = UDim2.new(0, 68, 1, 0)
 				statusLbl.Position = UDim2.new(1, -76, 0, 0)
 				statusLbl.BackgroundTransparency = 1
-				statusLbl.Text = "EQUIP"
+				statusLbl.Text = _0xD(141)
 				statusLbl.TextColor3 = C.Muted
 				statusLbl.TextSize = 11
 				statusLbl.Font = Enum.Font.Code
 				statusLbl.TextXAlignment = Enum.TextXAlignment.Right
 				statusLbl.ZIndex = 7
 				statusLbl.Parent = row
+
+				local rowEntry = {
+					row = row,
+					stroke = rs,
+					statusLbl = statusLbl,
+					rawId = item.textureId,
+					isActive = false
+				}
+				table.insert(capePresetRows, rowEntry)
 
 				local clickBtn = Instance.new(_0xD(70))
 				clickBtn.Size = UDim2.new(1, 0, 1, 0)
@@ -2402,11 +2448,22 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				clickBtn.Parent = row
 
 				clickBtn.MouseEnter:Connect(function()
-					_0x10_c8Dl4(row, 0.12, { BackgroundColor3 = C.RowHover })
-					_0x10_c8Dl4(rs, 0.12, { Color = C.BorderLight })
+					_0x10_c8Dl4(row, 0.12, {
+						BackgroundColor3 = rowEntry.isActive and C.RowEquipped or C.RowHover,
+						BackgroundTransparency = 0.08
+					})
+					_0x10_c8Dl4(rs, 0.12, {
+						Color = rowEntry.isActive and C.Accent or C.BorderLight
+					})
 				end)
 				clickBtn.MouseLeave:Connect(function()
-					refreshCapePresetRows()
+					_0x10_c8Dl4(row, 0.12, {
+						BackgroundColor3 = rowEntry.isActive and C.RowEquipped or C.Row,
+						BackgroundTransparency = 0.16
+					})
+					_0x10_c8Dl4(rs, 0.12, {
+						Color = rowEntry.isActive and C.Accent or C.Border
+					})
 				end)
 				clickBtn.MouseButton1Click:Connect(function()
 					local _, ok = _0xV()
@@ -2417,22 +2474,15 @@ local function _0xLaunchUI(_0xECAl_cOD)
 					if _0xl107ElEf.equipped and targetDigits == currentDigits then
 						_0xl107ElEf.setEquipped(false)
 						_0xBC2OOb_0()
-						_0x77168AA0("Unequipped cape: " .. item.name, C.Muted)
+						_0x77168AA0(_0xD(161), C.Muted)
 					else
 						_0x0bAd1d0A.Text = tostring(targetDigits)
 						_0xl107ElEf.setTextureId(item.textureId)
 						_0xl107ElEf.setEquipped(true)
 						_0xBC2OOb_0()
-						_0x77168AA0("Equipped cape: " .. item.name, C.Accent)
+						_0x77168AA0(_0xD(160), C.Accent)
 					end
 				end)
-
-				table.insert(capePresetRows, {
-					row = row,
-					stroke = rs,
-					statusLbl = statusLbl,
-					rawId = item.textureId
-				})
 			end
 		end
 		if count == 0 then
@@ -2468,7 +2518,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x7eIbb_55()
 	end)
 
-	-- ==================== PLAYERS / MISC / INFO ====================
 	local _0xlI78b4F8 = _0xbF5ld003(_0x8el7cd4_, _0xD(163))
 	_0x9f0cFa11.searchBox = _0xlI78b4F8
 	local _0xD6llbD21 = _0xfEfd1Dfc(_0x8el7cd4_, 36, 42, 5)
