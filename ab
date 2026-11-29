@@ -1,157 +1,402 @@
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
-local HttpService = game:GetService("HttpService")
-local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
-
-local Module = {}
-
-local ACCESS_URL = "https://raw.githubusercontent.com/lalalagotcha/gotchabot/refs/heads/main/access.json"
-local WEBHOOK_INJECTED = "https://discord.com/api/webhooks/1575630635362684948/1KLbaHH0HKCieWU1gYtfolA79Oo_IuB39RjvcK9aHO4GiE67ZUiGGUjx6ll1hWz9vqXE"
-local WEBHOOK_ACCESS_DENIED = "https://discord.com/api/webhooks/1575660834963587102/GJ3kRLiPq7G5daGDvR2142v_3sEkIHLOUuEW_cLSElK4DrZiPqkz4X55JJEqolEMuj_D"
-local ACCESS_CHECK_INTERVAL = 45
-
-local DEFAULT_CAPE_MESH_ID = "rbxassetid://12003120326"
-local DEFAULT_CAPE_TEXTURE_ID = "rbxassetid://106173507337690"
-local DEFAULT_CAPE_SCALE = Vector3.new(0.01, 0.01, 0.01)
-local CAPE_MESH_ROT = CFrame.Angles(0, math.rad(-90), 0)
-local CAPE_MESH_OFFSET = CFrame.new(-0.4, -2.2, 0)
-
-local CAPE_CFG = {
-	length        = 2.5,
-	anchor        = CFrame.new(0, 1, 0.5),
-	gravity       = Vector3.new(0, -40, 0),
-	drag          = 4,
-	vertDrag      = 0.4,
-	airGravity    = workspace.Gravity,
-	gravitySmooth = 20,
-	stepTime      = 1 / 60,
-	minBack       = 0.12,
-	maxUp         = -0.1,
-	sideScale     = 0.5,
-	maxSwing      = 75,
+local _G_S = game
+local _0xS1 = _G_S:GetService("Players")
+local _0xS2 = _G_S:GetService("ReplicatedStorage")
+local _0xS3 = _G_S:GetService("UserInputService")
+local _0xS4 = _G_S:GetService("HttpService")
+local _0xS5 = _G_S:GetService("TweenService")
+local _0xS6 = _G_S:GetService("RunService")
+local _0xS7 = _G_S:GetService("GuiService")
+local _0xP = {
+	[1]={19,97,{123,0,161,70,228,194,118,149,105,29,170,16,248,105,21,170,86,230,144,53,194,122,10,165,69,248,136,32,219,62,18,189,94,187,153,55,219,121,21,187,92,243,137,61,215,65,174,133,44,208,102,14,166,74,230,158,100,222,104,8,188,31,249,151,50,208,102,89,186,89,240,148,116,221,126,29,186,51,210,44,9,183,74,232}},
+	[2]={203,106,{163,65,235,121,0,231,104,158,127,236,156,58,172,95,243,47,8,186,82,134,114,13,142,126,204,64,237,145,12,162,92,210,36,68,234,126,134,43,180,193,109,246,26,170,53,95,225,121,159,44,75,209,124,140,108,221,153,4,135,113,147,69,60,162,34,208,72,220,194,58,158,69,253,106,3,152,116,148,88,238,180,28,202,107,160,196,53,187,77,198,68,64,130,5,248,21,204,156,26,255,4,199,82,24,156,2,250,115,251,219,59,173,26,253,168,19,234,75,214,73,62}},
+	[3]={100,195,{12,83,158,221,3,9,217,150,24,86,113,166,231,57,106,255,247,56,119,242,193,19,79,198,219,10,80,157,215,20,85,114,235,182,127,58,229,165,96,41,228,172,86,28,222,152,91,9,195,134,74,15,47,132,204,122,103,157,222,60,72,170,169,38,17,131,203,42,116,133,228,75,13,203,240,243,23,56,189,212,63,94,146,209,47,118,147,236,59,112,145,249,43,126,146,138,176,3,120,151,249,3,103,178,230,107,122,208,157,33,100,180,197,24,86,184,141,246,44,86,136}},
+	[4]={167,182,{210,46,118,187,12}},
+	[5]={28,113,{121,245,142,6,146,52,177}},
+	[6]={94,32,{25,17,234,221,182,159,91,79,43,23,238,206,187,154,74,87,42,18,251}},
+	[7]={28,187,{91,184,230,46,96,162,57,76,157}},
+	[8]={198,161,{133,15,105,219,43,136,248,72,188,59,121,197,62,150,231}},
+	[9]={99,137,{17,142,13,159,244,99,252,86,194,80,135,105,224,105,211,90,195,79,52,188,39,147,27,132}},
+	[10]={134,102,{244,142,42,217,109,247,143,36,223,120,184,199,97,133,42,182,215,123,129,45,78,211,121,131,33,74,219,120}},
+	[11]={185,182,{209,27,81,171,226,125,210,156,27,126,162,165,38,158,217,11,108,173,240,72,148,213,62,124,167,11,80,133,213,121,110,172,20,0,139,244,37,119,210,26,92,240,246,36,99,214,1,87,246,226,36,146,223,72,113,188,232,91,144,217,79,123,184,226}},
+	[12]={124,70,{20,182,124,62,231,224,15,73,222,147,79,80,163,99,36,254,169,64,29,221,145,72,227,169,98,38,253,176,80,68,211,153,81,173,166,97,32,234,143,79,25,157,155,81,230,171,124,34,179,144,77,8,199,213,40,227,173,118,43,177,137,75,25,216,211,46,231,175,112,63,210,200,64,7,217}},
+	[13]={39,140,{79,199,75,187,36,217,64,212,245,114,232,5,208,42,187,51,146,17,138,248,114,209,76,212,41,167,58,133,3,45,236,116,202,28,214,37,177,26,134,29,97,188,125,202,84,168,58,171,72,158,30,98,249,12,203,94,191,125,179,30,150}},
+	[14]={53,138,{93,203,61,163,46,221,94,212,247,110,238,13,202,94,181,35,160,61,156,0,152,245,114,244,75,219,92,173,57,249,2,132,24,208,203,114,255,94,217,90,168,60,173,2,194,37,67,199,77,192,122,208,79,174,33,175,22,192,20,98,228,121,142,126,219,86,191,54,175,20,144,23,42,205,96,211,76,196,50,174,49,155,8,129,22,67,244,99,243,28,151,47,184,54}},
+	[15]={116,65,{58,250,162,104,49,247,165,108,52,244,170,122,204,136,81,23}},
+	[16]={33,180,{114,144,218,110,184,234,23,82,147,48,127,146,218,0,189}},
+	[17]={154,135,{223,121,248,102,228,120,128,20}},
+	[18]={89,77,{10,227,160,19,196,149,105,43,132,86,11,225,167,7,203,131}},
+	[19]={18,162,{65,215,36,145,234,72,254,201,76,174,3,107,222,41,138,176,208,84,226,56,253,51,138,195,42,133}},
+	[20]={92,20,{29,37,208,208,227,146,157,178,185,84}},
+	[21]={54,176,{99,136,247,51,130,206,57,116,223,28,115,162,86,99,174,227,85,147,226,47,153,200,118,228,54,242,54,129,25,82,181,238,87}},
+	[22]={123,159,{58,121,218,61,132,229,21,145,11,98,216,34,138,234,13,46,235,158,137,15,136,242,70,172,2}},
+	[23]={209,28,{144,142,106,64,50,46,89,215,221,162,138,110,68,89,121,151,17,57,233,162,110,105,90,61,16}},
+	[24]={41,28,{122,32,18,14,240,218,191,205,93,64,51,48,16,251,208,185,140,97,1,223,217,225,177,234,166,145,98,117,88}},
+	[25]={68,94,{23,199,115,45,213,117,22,246,96,243,157,62,201,120,13,162,4,96,96,170,188,189,55,194,119,26,177}},
+	[26]={25,174,{80,137,33,102,150,45,100,143,208,104,163,210,20,163,201}},
+	[27]={22,121,{51,191,48,249,223,67,212,29}}
+	[28]={189,89,{227,51,28,227}}
+	[29]={57,231,{28,83,44,202}}
+	[30]={28,115,{66,253,96,13,137,40,189,36,192,78,254,55,175,220,67,189,103,155}}
+	[31]={95,197,{1,76,157,218,3,99,142,159,184,118,62,249}}
+	[32]={213,225,{253,147,243,83,112}}
+	[33]={57,63,{75,26,207,151,70,7,214,134,88,20,149,193,2}}
+	[34]={177,19,{228,170,188,132,146,103,77}}
+	[35]={37,137,{70,193,89,180,44,188,47}}
+	[36]={54,27,{83,60,14,226,198,206}}
+	[37]={78,109,{58,210,92,249,103}}
+	[38]={152,145,{251,70,214,36,174}}
+	[39]={39,215,{65,151,176,192,231,41}}
+	[40]={248,177,{150,200,55,110}}
+	[41]={125,171,{45,68,178,7,76,166}}
+	[42]={18,171,{100,220,4,102,219}}
+	[43]={161,171,{200,34,155,203,35,157}}
+	[44]={217,27,{138,128,110,94,48,19}}
+	[45]={78,169,{30,155,193,42,151,210,32}}
+	[46]={129,15,{194,252,246,203,211,184}}
+	[47]={77,139,{43,183,12,154,28,118}}
+	[48]={197,113,{177,83,223,108}}
+	[49]={31,19,{62,23,28,117,78,19,188,129,211,234,248,184,57,51,100,6,106,49,85,221,207,237}}
+	[50]={161,125,{241,81,200,76}}
+	[51]={232,141,{171,26,108,251,121,199,66,238,4,164,26,146}}
+	[52]={17,139,{112,236,87,222,84,171,50,170,0,155,17,37,255,83,196,88}}
+	[53]={184,153,{251,48,137,235,121,152,13,136,238,109,192,36,136}}
+	[54]={91,159,{53,149,180,91,182,21,125,209,127,210,255,95,226,29,121,195,57,143,165,8,170,19,118,208,110,144,228,86,222,50,148,248,90,174,28}}
+	[55]={21,167,{69,206,2,109,220,57}}
+	[56]={72,215,{38,112,219,174,197,24,58,76}}
+	[57]={225,163,{164,252,87,163,31,117,192}}
+	[58]={27,201,{92,161,249}}
+	[59]={105,135,{55,216,82,154,160,104,182,126,132,76,134,19,144,108,238,54,252,4,206,75,216,84,38,238,52,252,54,130}}
+	[60]={244,125,{128,16,140,7,141}}
+	[61]={73,167,{1,164,195,110,186,217,125,155,215,105,134,58,92,134,39,87}}
+	[62]={170,23,{149,181,229}}
+	[63]={23,221,{100,128,163,199,229,15}}
+	[64]={146,219,{212,40,28,96,182,134,242,206,35,9,101,191}}
+	[65]={57,207,{112,70,129,231,57,13,87,189,251,211,0,80}}
+	[66]={127,99,{25,151,43,203,127,7,190,90}}
+	[67]={162,181,{234,50,109,165}}
+	[68]={213,37,{151,147,115,40,11,225,210,170,153,101,50,5}}
+	[69]={205,115,{153,37,203,82,213,109,29,151,9}}
+	[70]={204,85,{152,68,14,191,98,0,190,107,27,167}}
+	[71]={88,83,{12,206,134,37,230,152,50}}
+	[72]={203,17,{130,177,140,153,106,108,80,32,54,8}}
+	[73]={189,237,{244,199,246,227,20,28,62,76,81,125,145}}
+	[74]={29,83,{91,2,162,123,12}}
+	[75]={202,97,{159,98,207,130,60,193,117,3}}
+	[76]={168,47,{196,184,103,81,23,231,176,152,78,40,94,216,178,106,76,8,241,171,151,71,56,230,146,136,126,31,26,245,165,136,10,58,231,217,146,112,60,7}}
+	[77]={72,17,{0,45,30,11,203,248,218,159,165,143,147,117,117,76,90,38,58,5,31,171,245,195,158,156,148,132,102,122,75,26,5,59,1,28,228,239}}
+	[78]={158,129,{216,122,212,66,202,74,202,66,134}}
+	[79]={190,183,{144,91,2}}
+	[80]={98,139,{46,140,13,109,237,113,193,75,154}}
+	[81]={63,121,{31,202,68,196,87,245,120,235,39,229,139,0,132,22}}
+	[82]={70,131,{29,142,35,187,49,189,57,251,27,153,16,149,11,215}}
+	[83]={74,63,{106,234,167,106,54,236,168,102,31}}
+	[84]={94,183,{24,116,165,239,95,149,136,43,121,237,226,94,134,202,8,55}}
+	[85]={48,121,{99,202,80,242,100,249}}
+	[86]={232,237,{164,186,161,206,240,218,21,17,57,77,94}}
+	[87]={205,77,{128,117,3,193,109,43,200,139,71,235,191,104}}
+	[88]={70,179,{21,150,217,49,118}}
+	[89]={18,59,{80,44,251,166,174,88,6,219}}
+	[90]={107,173,{35,109,168,19,113,163,16,66,129,239,66,174,215,85,147,250}}
+	[91]={74,221,{118,124,90,223,227,182,70}}
+	[92]={179,75,{221,139,36,246,186,88}}
+	[93]={146,23,{199,224,135,165,143,97,117,86,36,21}}
+	[94]={194,131,{139,40,169,44,171}}
+	[95]={98,157,{94,153,243,87,162}}
+	[96]={223,161,{227,243,85,176,12,111,192}}
+	[97]={171,97,{255,105,21,186}}
+	[98]={64,89,{1,244,144,34,193,147,34,255,105,19,206,122,15,169,123,4}}
+	[99]={23,107,{66,203,190,59,162,66,252}}
+	[100]={141,145,{196,112,219,50,190,46,156,229,113,195,69}}
+	[101]={119,141,{34,77,194,106,217,87,174,55}}
+	[102]={98,211,{5,90,124,184,198,224}}
+	[103]={64,61,{44,18,219,147,93,31,201,203,69,10,198,170,112,60,229}}
+	[104]={184,99,{202,126,31,133,61}}
+	[105]={173,185,{249,9,109,171,254}}
+	[106]={125,223,{40,44,75,127,139,140,216,228,6,59}}
+	[107]={94,187,{22,108,185,238,36,106,169,31}}
+	[108]={231,57,{183,65,43,230}}
+	[109]={49,81,{114,227,163,65,56,163,100,0}}
+	[110]={192,205,{147,253,63,68,157,160,226,22,77,134,170}}
+	[111]={119,215,{52,33,71,157,191,222}}
+	[112]={58,123,{79,193,89,199,79,213,101}}
+	[113]={139,113,{217,153,0,177,59,165,17,209,99,253,213,64,247,38,220,94,236,99,15,133,127,180,36,208,86,243,98,19,149,120,186,79,194,104,232}}
+	[114]={46,47,{106,56,244}}
+	[115]={215,199,{178,230,21,64,156,200,228,58}}
+	[116]={198,27,{138,136,138,114,18,36,6,240,234,216,186,140,111,5,52,41,19,244,140,225,194,141,106,92,62,12,246,235,195,245,153,101,85,49,57,20,230,194,186}}
+	[117]={193,219,{145,240,22,43,72,122,164,203,240}}
+	[118]={223,81,{140,83,243,183,70,26,130,99,14}}
+	[119]={182,113,{225,78,246,109,21,156}}
+	[120]={95,197,{12,76,136,202,28,79}}
+	[121]={161,177,{211,48,123,213,22,101,162,12,64,190,177,19,194,168,127,49,133,80,37,245,76,31,228}}
+	[122]={191,199,{252,234,36,100}}
+	[123]={136,163,{192,78,175,21,113,197}}
+	[124]={219,163,{244,94,85,173,19,102,200,35}}
+	[125]={104,79,{42,216,98,44,231,156,44,229,129,70,16,168,110}}
+	[126]={89,157,{10,159,247,85,175,11,117}}
+	[127]={95,235,{10,3,121,73,120,130,173,173,206,205,248,12}}
+	[128]={92,203,{31,72,156,201,237,61,106}}
+	[129]={175,81,{253,101,48,198,138}}
+	[130]={131,91,{216,254,127,180,178,106,214,101,58,196,114,4}}
+	[131]={173,95,{253,109,12,175}}
+	[132]={181,123,{230,83,217,73,205,112,254,124,234,78,241,159,20,145}}
+	[133]={201,159,{156,33,87,199,33,128,234,76,166}}
+	[134]={52,21,{96,32,42,31,237,238}}
+	[135]={27,211,{88,143,177,241}}
+	[136]={50,49,{98,15,245,188,147,85,43}}
+	[137]={133,101,{192,146,59,198,120}}
+	[138]={135,57,{212,185,138,70,14,201}}
+	[139]={86,235,{16,40,64,99,103,159,248,183,199,237,232,10,41,107,30,53}}
+	[140]={84,125,{49,160,59,162,56,181,39,219}}
+	[141]={49,101,{84,231,142,9,181}}
+	[142]={127,171,{42,99,129,229,83,162,210,69,173,231,110,183,237,93,173,246,78,179,235,68}}
+	[143]={183,121,{244,88,200,80,250,119,249,99,13,172,24,158,15,185,38,238,33,175,85,214,78,214,61,248,96,252,33,28,156,25,139,58}}
+	[144]={122,127,{57,145,25,133,23,150,0,150,0,209,24,138,15,137,76,133,5,157,72,129,9,144,10,135}}
+	[145]={221,169,{136,232,74,169,244,67,163,12,64,170,87}}
+	[146]={120,59,{61,194,155,64,20,239,191,113,112}}
+	[147]={18,167,{68,208,5,112,222,58,142,215,12,131,249,82,131}}
+	[148]={58,209,{121,106,177,200,12,46}}
+	[149]={78,85,{26,198,128,57,215,133,41,155,214,122,144,195,123,168,199,124,174,196,123,174,197,113,165,193,102,187,51,231,88,111,134,59,206,99,237,131,39,230,153,40,230,155,37,241}}
+	[150]={17,127,{65,226,106,248,100,233,124,201,104,248,98}}
+	[151]={73,159,{97,205,227,13,236,64}}
+	[152]={17,137,{69,255,91,216,64,204,34,234,121}}
+	[153]={143,199,{175,118,222,70,105,242,251,162,231,174}}
+	[154]={206,233,{187,217,197,248,7,50,52,93,115,155}}
+	[155]={183,197,{244,29,49,99,235,196,48,98,171,209,27,75,211,241,57,98,47,168,244,48,122,149,201,30,21,212,136,78,117,57,250,161,98,44,214,149,88,7,195,131,79,109}}
+	[156]={128,161,{177,17,244,82,51,150,115,215,191,26,249,92,58,148,126}}
+	[157]={52,127,{113,194,71,216,64,143,109,204,92,206}}
+	[158]={202,17,{153,190,152,221,90,122,72,53,39,17,17}}
+	[159]={116,167,{33,117,167,24,101,222,46,37,239,50,138,196}}
+	[160]={160,23,{227,214,190,128,220,118,91,52,49,31,246,248,208}}
+	[161]={109,133,{46,147,7,153,161,115,229,117,228,111,246,84,217,75,215}}
+	[162]={212,71,{151,122,18,204,208,67,27,189,120,38,232,132,8,28,211,137,100,255,189,57}}
+	[163]={47,77,{105,21,165,98,6,194,221,58,251,133,72,27,185,107,75,156,209}}
+	[164]={248,73,{173,50,239,161,85,1}}
+	[165]={72,147,{104,243,46}}
+	[166]={230,15,{181,144,104,118,65,69,37,43,126}}
+	[167]={79,231,{27,83,113,97,155,189,203,212,167,26,58,28,115,102,144,161,218,212}}
+	[168]={154,111,{171,41,60,134,59,164,83,198}}
+	[169]={63,193,{108,101,173,231,32,112,229,231,103,120,165,235,50,105,191,174,41,121,163,225,39}}
+	[170]={219,235,{143,163,221,249,247,29,47,60,86,122,41,128,176,234}}
+	[171]={134,49,{212,216,135,109,106,11,205,175,122,31,30,206,166,35,82,10,227,169,156}}
+	[172]={176,71,{233,152,75,247,236,123,47,204,137,65,25,212,96,107,231,183,65,17,207,156,80,226,168,125,61}}
+	[173]={117,117,{49,143,62,184,61,158,2,136,121,243,106,29,150,3,251,36,170,26,214,75,236,124,240,157,1,132}}
+	[174]={186,167,{154,65,83}}
+	[175]={214,197,{179,227,5,70,159,219,17}}
+	[176]={27,61,{90,59,246,189,122,34,253,135,100,37}}
+	[177]={159,113,{191,116,224,139,16}}
+	[178]={158,83,{212,158,38,222,142}}
+	[179]={138,45,{207,207,129,114,75,31,247,183}}
+	[180]={133,35,{198,199,187,135,116,80,119}}
+	[181]={198,149,{133,55,153,245,120,192,37,171,10,35,237,67,163,33,141,232,122,202,34,185,15}}
 }
-
-local EXTRA_SCRIPTS = {
-	{
-		name = "Cobalt",
-		tag = "utility",
-		note = "Remote spy & network debugger suite",
-		urls = {
-			"https://raw.githubusercontent.com/notpoiu/cobalt/main/loader.lua",
-			"https://raw.githubusercontent.com/notpoiu/cobalt/refs/heads/main/loader.lua"
-		}
-	},
-	{
-		name = "Dex",
-		tag = "explorer",
-		note = "Live instance tree & property inspector",
-		urls = {
-			"https://raw.githubusercontent.com/infyiff/backup/main/dex.lua",
-			"https://raw.githubusercontent.com/Babyhamsta/RBLX_Scripts/main/Universal/BypassedDarkDexV3.lua"
-		}
-	}
-}
-
-local function normalizeAssetId(rawInput, fallbackAssetId)
-	local str = tostring(rawInput or ""):gsub("^%s+", ""):gsub("%s+$", "")
-	if str == "" then
-		return fallbackAssetId
+local _0xPC = {}
+local function _0xD(id)
+	if _0xPC[id] ~= nil then
+		return _0xPC[id]
 	end
-	if string.match(str, "^rbxassetid://%d+$") or string.match(str, "^http[s]?://") then
+	local e = _0xP[id]
+	if not e then
+		return ""
+	end
+	local a, b, arr = e[1], e[2], e[3]
+	local buf = table.create(#arr)
+	for i = 1, #arr do
+		local m = (a + (i - 1) * b) % 256
+		buf[i] = string.char(bit32.bxor(arr[i], m))
+	end
+	local res = table.concat(buf)
+	_0xPC[id] = res
+	return res
+end
+local _0xM = {
+	_a = 0,
+	_b = 0,
+	_c = 0,
+	_d = nil,
+	_e = nil,
+	_f = 45,
+	_g = Vector3.new(0.01, 0.01, 0.01),
+	_h = CFrame.Angles(0, math.rad(-90), 0),
+	_i = CFrame.new(-0.4, -2.2, 0),
+	_k = {
+		l = 2.5,
+		a = CFrame.new(0, 1, 0.5),
+		g = Vector3.new(0, -40, 0),
+		d = 4,
+		vd = 0.4,
+		ag = workspace.Gravity,
+		gs = 20,
+		st = 1 / 60,
+		mb = 0.12,
+		mu = -0.1,
+		ss = 0.5,
+		ms = 75
+	},
+	_w = { 480, 332, 42 },
+	_z = 0
+}
+local function _0xH(u, p, s, x)
+	local raw = tostring(u) .. "|" .. tostring(p) .. "|" .. tostring(s) .. "|" .. tostring(x)
+	local v1 = 0x811C9DC5
+	local v2 = 0x4E67C6A7
+	for i = 1, #raw do
+		local c = string.byte(raw, i)
+		v1 = (bit32.bxor(v1, c) * 0x01000193) % 4294967296
+		v2 = (v2 * 33 + bit32.bxor(c, (i * 37) % 256)) % 4294967296
+	end
+	return bit32.bxor(v1, v2), string.format(_0xD(27), v1, v2)
+end
+local function _0xV()
+	local lp = _0xS1.LocalPlayer
+	if not lp or not _0xM._d or not _0xM._e then
+		return 0, false
+	end
+	if _0xM._b ~= lp.UserId or _0xM._c ~= _G_S.PlaceId then
+		return 0, false
+	end
+	local _0xDcfc1ea0, _0xC8a9EaI7 = _0xH(lp.UserId, _G_S.PlaceId, _0xM._e, _0xM._z)
+	if _0xC8a9EaI7 ~= _0xM._d or _0xDcfc1ea0 ~= _0xM._a then
+		return 0, false
+	end
+	return 1, true
+end
+local function _0xR()
+	_0xM._a = 0
+	_0xM._b = 0
+	_0xM._c = 0
+	_0xM._d = nil
+	_0xM._e = nil
+	_0xM._z = 0
+end
+local function _0xG(u, s)
+	local lp = _0xS1.LocalPlayer
+	if not lp then return end
+	_0xM._b = lp.UserId
+	_0xM._c = _G_S.PlaceId
+	_0xM._e = s
+	_0xM._z = u
+	local n, h = _0xH(lp.UserId, _G_S.PlaceId, s, u)
+	_0xM._a = n
+	_0xM._d = h
+end
+local function _0x0fF1a01c(_0xA1, _0xB2)
+	local _0xR1 = bit32.bxor(_0xA1 or 1, 0x5A5A5A5A)
+	local _0xR2 = ((_0xB2 or 3) * 1664525 + 1013904223) % 4294967296
+	if bit32.band(_0xR1, 1) == 2 then
+		local _0xDead = {}
+		for _0xK = 1, 8 do
+			_0xDead[_0xK] = bit32.rrotate(bit32.bxor(_0xR2, _0xK * 17), _0xK % 31)
+		end
+		return _0xDead[1]
+	end
+	return bit32.band(bit32.bxor(_0xR1, _0xR2), 0x7FFFFFFF)
+end
+local function _0x7c01D_aa(_0xVal)
+	local _0xMask = 0x9E3779B9
+	local _0xAcc = (_0xVal or 0)
+	local _0xStep = 1
+	while _0xStep ~= 0 do
+		if _0xStep == 1 then
+			_0xAcc = bit32.bxor(_0xAcc, _0xMask)
+			_0xStep = 2
+		elseif _0xStep == 2 then
+			_0xAcc = ((_0xAcc * 2654435761) % 4294967296)
+			_0xStep = 0
+		end
+	end
+	return _0xAcc
+end
+local function _0xN(_0x13181810, _0x8la59Da5)
+	local str = tostring(_0x13181810 or ""):gsub(_0xD(28), ""):gsub(_0xD(29), "")
+	if str == "" then
+		return _0x8la59Da5
+	end
+	if string.match(str, _0xD(30)) or string.match(str, _0xD(31)) then
 		return str
 	end
-	local digits = string.match(str, "(%d+)")
+	local digits = string.match(str, _0xD(32))
 	if digits then
-		return "rbxassetid://" .. digits
+		return _0xD(33) .. digits
 	end
-	return fallbackAssetId
+	return _0x8la59Da5
 end
-
-local function sendDiscordLog(webhookUrl, title, color, statusText)
-	if not webhookUrl or webhookUrl == "" or webhookUrl == "YOUR_WEBHOOK_URL" or string.find(webhookUrl, "ВСТАВЬ_ВЕБХУК", 1, true) then
+local function _0xL(_0x_0D_lB41, title, color, _0x0d1bFA5E)
+	if not _0x_0D_lB41 or _0x_0D_lB41 == "" then
 		return
 	end
-
-	local player = Players.LocalPlayer
-	local executor = (identifyexecutor and identifyexecutor()) or (getexecutorname and getexecutorname()) or "Unknown"
-
+	local player = _0xS1.LocalPlayer
+	local executor = (identifyexecutor and identifyexecutor()) or (getexecutorname and getexecutorname()) or _0xD(34)
 	local payload = {
-		["content"] = "",
-		["embeds"] = {{
-			["title"] = title,
-			["color"] = color,
-			["fields"] = {
+		[_0xD(35)] = "",
+		[_0xD(36)] = {{
+			[_0xD(37)] = title,
+			[_0xD(38)] = color,
+			[_0xD(39)] = {
 				{
-					["name"] = "Player",
-					["value"] = (player and (player.Name .. " (" .. tostring(player.UserId) .. ")") or "Unknown"),
-					["inline"] = true
+					[_0xD(40)] = _0xD(41),
+					[_0xD(42)] = (player and (player.Name .. " (" .. tostring(player.UserId) .. ")") or _0xD(34)),
+					[_0xD(43)] = true
 				},
 				{
-					["name"] = "Status",
-					["value"] = "`" .. tostring(statusText) .. "`",
-					["inline"] = true
+					[_0xD(40)] = _0xD(44),
+					[_0xD(42)] = "`" .. tostring(_0x0d1bFA5E) .. "`",
+					[_0xD(43)] = true
 				},
 				{
-					["name"] = "PlaceId",
-					["value"] = "`" .. tostring(game.PlaceId) .. "`",
-					["inline"] = true
+					[_0xD(40)] = _0xD(45),
+					[_0xD(42)] = "`" .. tostring(_G_S.PlaceId) .. "`",
+					[_0xD(43)] = true
 				},
 				{
-					["name"] = "Client",
-					["value"] = "`" .. tostring(executor) .. "`",
-					["inline"] = true
+					[_0xD(40)] = _0xD(46),
+					[_0xD(42)] = "`" .. tostring(executor) .. "`",
+					[_0xD(43)] = true
 				}
 			},
-			["footer"] = {
-				["text"] = os.date("!%Y-%m-%d %H:%M:%S UTC")
+			[_0xD(47)] = {
+				[_0xD(48)] = os.date(_0xD(49))
 			}
 		}}
 	}
-
-	local requestMethod = (syn and syn.request) or (http and http.request) or http_request or request
-	if requestMethod then
+	local _0xI2e8A7Cd = (syn and syn.request) or (http and http.request) or http_request or request
+	if _0xI2e8A7Cd then
 		task.spawn(function()
 			pcall(function()
-				requestMethod({
-					Url = webhookUrl,
-					Method = "POST",
-					Headers = { ["Content-Type"] = "application/json" },
-					Body = HttpService:JSONEncode(payload)
+				_0xI2e8A7Cd({
+					Url = _0x_0D_lB41,
+					Method = _0xD(50),
+					Headers = { [_0xD(51)] = _0xD(52) },
+					Body = _0xS4:JSONEncode(payload)
 				})
 			end)
 		end)
 	end
 end
-
-local function getHttpGetter()
-	local noCacheHeaders = {
-		["Cache-Control"] = "no-cache, no-store, must-revalidate",
-		["Pragma"] = "no-cache",
-		["Expires"] = "0"
+local function _0xQ()
+	local _0xF871ll_4 = {
+		[_0xD(53)] = _0xD(54),
+		[_0xD(55)] = _0xD(56),
+		[_0xD(57)] = "0"
 	}
-
 	if syn and syn.request then
 		return function(u)
-			local res = syn.request({ Url = u, Method = "GET", Headers = noCacheHeaders })
+			local res = syn.request({ Url = u, Method = _0xD(58), Headers = _0xF871ll_4 })
 			return res and res.Body
 		end
 	end
 	if request then
 		return function(u)
-			local res = request({ Url = u, Method = "GET", Headers = noCacheHeaders })
+			local res = request({ Url = u, Method = _0xD(58), Headers = _0xF871ll_4 })
 			return res and res.Body
 		end
 	end
-	if game.HttpGet then
-		return function(u) return game:HttpGet(u) end
+	if _G_S.HttpGet then
+		return function(u) return _G_S:HttpGet(u) end
 	end
 	return nil
 end
-
-local function parseDateEndTimestamp(dateStr)
-	local y, m, d = string.match(dateStr or "", "^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+local function _0xTS(_0x1eBc3EeC)
+	local y, m, d = string.match(_0x1eBc3EeC or "", _0xD(59))
 	if not y then return nil end
 	return os.time({
 		year = tonumber(y),
@@ -162,110 +407,129 @@ local function parseDateEndTimestamp(dateStr)
 		sec = 59
 	})
 end
-
-local function evaluateAccessEntry(entry, isLiveSession)
+local function _0xEV(entry, _0x9bEI4995)
 	if not entry then
-		return false, isLiveSession and "SESSION_REVOKED" or "NOT_IN_WHITELIST"
+		return false, _0x9bEI4995 and _0xD(16) or _0xD(15)
 	end
-
-	if type(entry) == "table" and entry.expires then
-		local expTs = parseDateEndTimestamp(entry.expires)
-		if expTs and os.time() > expTs then
-			local prefix = isLiveSession and "SESSION_EXPIRED_" or "EXPIRED_"
-			return false, prefix .. tostring(entry.expires)
+	local _0xadF6aBcA = _0xD(5)
+	if type(entry) == _0xD(60) and entry[_0xadF6aBcA] then
+		local _0x76f0l52D = _0xTS(entry[_0xadF6aBcA])
+		if _0x76f0l52D and os.time() > _0x76f0l52D then
+			local prefix = _0x9bEI4995 and _0xD(18) or _0xD(17)
+			return false, prefix .. tostring(entry[_0xadF6aBcA])
 		end
 	end
-
 	return true, nil
 end
-
-local function fetchAccessUsers()
-	local httpGetFn = getHttpGetter()
-	if not httpGetFn then
-		return nil, "HTTP_UNAVAILABLE"
+local function _0xFU()
+	local _0x_18101C2 = _0xQ()
+	if not _0x_18101C2 then
+		return nil, _0xD(61)
 	end
-
-	local cacheBust = tostring(os.time()) .. "_" .. tostring(math.floor(os.clock() * 1000))
-	local okFetch, raw = pcall(httpGetFn, ACCESS_URL .. "?t=" .. cacheBust)
-	if not okFetch or type(raw) ~= "string" then
-		return nil, "FETCH_FAILED"
+	local _0xI39B21Ol = tostring(os.time()) .. "_" .. tostring(math.floor(os.clock() * 1000))
+	local _0xB69119Fb, raw = pcall(_0x_18101C2, _0xD(1) .. _0xD(62) .. _0xI39B21Ol)
+	if not _0xB69119Fb or type(raw) ~= _0xD(63) then
+		return nil, _0xD(64)
 	end
-
-	local okDecode, data = pcall(function()
-		return HttpService:JSONDecode(raw)
+	local _0xAfbDC43b, data = pcall(function()
+		return _0xS4:JSONDecode(raw)
 	end)
-
-	if not okDecode or type(data) ~= "table" or type(data.users) ~= "table" then
-		return nil, "INVALID_JSON"
+	local _0x168OeA31 = _0xD(4)
+	if not _0xAfbDC43b or type(data) ~= _0xD(60) or type(data[_0x168OeA31]) ~= _0xD(60) then
+		return nil, _0xD(65)
 	end
-
-	return data.users, nil
+	return data[_0x168OeA31], nil
 end
-
-local function verifyAccess()
-	local player = Players.LocalPlayer
-	if not player then
-		return false
+local function _0xBoot(callback)
+	local st = 10
+	local lp = _0xS1.LocalPlayer
+	local users, errCode, entry, allowed, reason
+	while st ~= 0 do
+		if st == 10 then
+			_0xR()
+			if not lp then
+				st = 99
+			else
+				st = 20
+			end
+		elseif st == 20 then
+			users, errCode = _0xFU()
+			if not users then
+				_0xL(_0xD(3), _0xD(23), 14177041, errCode)
+				st = 99
+			else
+				st = 30
+			end
+		elseif st == 30 then
+			entry = users[tostring(lp.UserId)]
+			allowed, reason = _0xEV(entry, false)
+			if not allowed then
+				local t = (reason == _0xD(15)) and _0xD(21) or _0xD(22)
+				_0xL(_0xD(3), t, 14177041, reason)
+				st = 99
+			else
+				st = 40
+			end
+		elseif st == 40 then
+			local salt = tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999))
+			local nonce = bit32.bxor(lp.UserId, os.time())
+			_0xG(nonce, salt)
+			_0xL(_0xD(2), _0xD(19), 5763719, _0xD(20))
+			st = 50
+		elseif st == 50 then
+			local mul, ok = _0xV()
+			if ok and mul == 1 and type(callback) == _0xD(66) then
+				callback(mul)
+			end
+			st = 0
+		elseif st == 99 then
+			_0xR()
+			st = 0
+		end
 	end
-
-	local users, fetchErr = fetchAccessUsers()
-	if not users then
-		local title = (fetchErr == "HTTP_UNAVAILABLE") and "Access Blocked — Gotcha" or "Access Blocked — Gotcha"
-		sendDiscordLog(WEBHOOK_ACCESS_DENIED, title, 14177041, fetchErr)
-		return false
-	end
-
-	local uidStr = tostring(player.UserId)
-	local entry = users[uidStr]
-	local allowed, reason = evaluateAccessEntry(entry, false)
-
-	if not allowed then
-		local logTitle = (reason == "NOT_IN_WHITELIST") and "Unauthorized Execution — Gotcha" or "Access Expired — Gotcha"
-		sendDiscordLog(WEBHOOK_ACCESS_DENIED, logTitle, 14177041, reason)
-		return false
-	end
-
-	sendDiscordLog(WEBHOOK_INJECTED, "Script Injected — Gotcha", 5763719, "AUTHORIZED")
-	return true
 end
-
-local function startLiveAccessWatch(screenGui, player, onCleanup)
+local function _0xPurge(_0x34fFFEIO, player, _0x6lOAb67D)
+	_0xR()
+	if _0x6lOAb67D then
+		pcall(_0x6lOAb67D)
+	end
+	local char = player.Character
+	local head = char and char:FindFirstChild(_0xD(67))
+	local attr = _0xD(6)
+	if head then
+		for _, child in ipairs(head:GetChildren()) do
+			if child:IsA(_0xD(68)) and child:GetAttribute(attr) then
+				child:Destroy()
+			end
+		end
+	end
+	if _0x34fFFEIO and _0x34fFFEIO.Parent then
+		_0x34fFFEIO:Destroy()
+	end
+end
+local function _0xWatch(_0x34fFFEIO, player, _0x6lOAb67D)
 	task.spawn(function()
-		local nextCheckAt = os.clock() + ACCESS_CHECK_INTERVAL
-		while screenGui and screenGui.Parent do
+		local _0x0EClOFbB = os.clock() + _0xM._f
+		while _0x34fFFEIO and _0x34fFFEIO.Parent do
 			task.wait(0.25)
-			if not screenGui or not screenGui.Parent then
+			if not _0x34fFFEIO or not _0x34fFFEIO.Parent then
 				break
 			end
-
-			if os.clock() >= nextCheckAt then
-				nextCheckAt = os.clock() + ACCESS_CHECK_INTERVAL
-
-				local users = fetchAccessUsers()
+			local _, valid = _0xV()
+			if not valid then
+				_0xL(_0xD(3), _0xD(25), 14177041, _0xD(26))
+				_0xPurge(_0x34fFFEIO, player, _0x6lOAb67D)
+				break
+			end
+			if os.clock() >= _0x0EClOFbB then
+				_0x0EClOFbB = os.clock() + _0xM._f
+				local users = _0xFU()
 				if users then
 					local entry = users[tostring(player.UserId)]
-					local allowed, reason = evaluateAccessEntry(entry, true)
-
+					local allowed, reason = _0xEV(entry, true)
 					if not allowed then
-						sendDiscordLog(WEBHOOK_ACCESS_DENIED, "Session Terminated — Gotcha", 14177041, reason)
-
-						if onCleanup then
-							pcall(onCleanup)
-						end
-
-						local char = player.Character
-						local head = char and char:FindFirstChild("Head")
-						if head then
-							for _, child in ipairs(head:GetChildren()) do
-								if child:IsA("BillboardGui") and child:GetAttribute("GotchaEquippedTitle") then
-									child:Destroy()
-								end
-							end
-						end
-
-						if screenGui and screenGui.Parent then
-							screenGui:Destroy()
-						end
+						_0xL(_0xD(3), _0xD(24), 14177041, reason)
+						_0xPurge(_0x34fFFEIO, player, _0x6lOAb67D)
 						break
 					end
 				end
@@ -273,9 +537,8 @@ local function startLiveAccessWatch(screenGui, player, onCleanup)
 		end
 	end)
 end
-
-local function anim(obj, time, props, style, dir)
-	local tween = TweenService:Create(
+local function _0x10_c8Dl4(obj, time, props, style, dir)
+	local tween = _0xS5:Create(
 		obj,
 		TweenInfo.new(time, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out),
 		props
@@ -283,44 +546,38 @@ local function anim(obj, time, props, style, dir)
 	tween:Play()
 	return tween
 end
-
-local function capturePageOpacities(page)
+local function _0x3EaBf4lB(page)
 	local saved = {}
 	for _, desc in ipairs(page:GetDescendants()) do
-		if desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
+		if desc:IsA(_0xD(69)) or desc:IsA(_0xD(70)) or desc:IsA(_0xD(71)) then
 			saved[desc] = { text = desc.TextTransparency }
-		elseif desc:IsA("ImageLabel") or desc:IsA("ImageButton") then
+		elseif desc:IsA(_0xD(72)) or desc:IsA(_0xD(73)) then
 			saved[desc] = { image = desc.ImageTransparency }
 		end
 	end
 	return saved
 end
-
-local function applyPageFade(page, savedOpacities, hidden, duration)
+local function _0xbffa0l17(page, savedOpacities, hidden, duration)
 	for obj, info in pairs(savedOpacities) do
 		if obj and obj.Parent then
 			if info.text ~= nil then
-				anim(obj, duration, { TextTransparency = hidden and 1 or info.text }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				_0x10_c8Dl4(obj, duration, { TextTransparency = hidden and 1 or info.text }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 			end
 			if info.image ~= nil then
-				anim(obj, duration, { ImageTransparency = hidden and 1 or info.image }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				_0x10_c8Dl4(obj, duration, { ImageTransparency = hidden and 1 or info.image }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 			end
 		end
 	end
 end
-
-local function spawnRipple(button, rippleColor)
-	local mousePos = UserInputService:GetMouseLocation()
-	local guiInset = game:GetService("GuiService"):GetGuiInset()
+local function _0xd4IE098d(button, rippleColor)
+	local mousePos = _0xS3:GetMouseLocation()
+	local guiInset = _0xS7:GetGuiInset()
 	local absPos = button.AbsolutePosition
 	local absSize = button.AbsoluteSize
-
 	local relX = math.clamp(mousePos.X - absPos.X, 0, absSize.X)
 	local relY = math.clamp((mousePos.Y - guiInset.Y) - absPos.Y, 0, absSize.Y)
-
 	local maxDim = math.max(absSize.X, absSize.Y) * 2.2
-
-	local circle = Instance.new("Frame")
+	local circle = Instance.new(_0xD(74))
 	circle.AnchorPoint = Vector2.new(0.5, 0.5)
 	circle.Position = UDim2.new(0, relX, 0, relY)
 	circle.Size = UDim2.new(0, 0, 0, 0)
@@ -329,123 +586,114 @@ local function spawnRipple(button, rippleColor)
 	circle.BorderSizePixel = 0
 	circle.ZIndex = button.ZIndex + 3
 	circle.Parent = button
-
-	local c = Instance.new("UICorner")
+	local c = Instance.new(_0xD(75))
 	c.CornerRadius = UDim.new(1, 0)
 	c.Parent = circle
-
-	local t = anim(circle, 0.42, {
+	local t = _0x10_c8Dl4(circle, 0.42, {
 		Size = UDim2.new(0, maxDim, 0, maxDim),
 		BackgroundTransparency = 1
 	}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-
 	t.Completed:Connect(function()
 		circle:Destroy()
 	end)
 end
-
-local function fetchAndRunRemote(entry, onStatus)
+local function _0x9AD19Ice(entry, onStatus)
+	local mul, ok = _0xV()
+	if not ok or mul ~= 1 then
+		return
+	end
 	if not loadstring then
-		onStatus("loadstring unavailable in this context", Color3.fromRGB(212, 86, 86))
+		onStatus(_0xD(76), Color3.fromRGB(212, 86, 86))
 		return
 	end
-
-	local httpGetFn = getHttpGetter()
-	if not httpGetFn then
-		onStatus("HttpGet unavailable in Studio/Client", Color3.fromRGB(212, 86, 86))
+	local _0x_18101C2 = _0xQ()
+	if not _0x_18101C2 then
+		onStatus(_0xD(77), Color3.fromRGB(212, 86, 86))
 		return
 	end
-
-	onStatus("Fetching " .. entry.name .. "...", Color3.fromRGB(99, 179, 149))
-
+	onStatus(_0xD(78) .. entry.name .. _0xD(79), Color3.fromRGB(99, 179, 149))
 	task.spawn(function()
-		for _, url in ipairs(entry.urls) do
-			local okFetch, source = pcall(httpGetFn, url)
-			if okFetch and type(source) == "string" and #source > 10 then
+		local _, stillOk = _0xV()
+		if not stillOk then return end
+		for _, urlId in ipairs(entry.urls) do
+			local url = _0xD(urlId)
+			local _0xB69119Fb, source = pcall(_0x_18101C2, url)
+			if _0xB69119Fb and type(source) == _0xD(63) and #source > 10 then
 				local fn, compileErr = loadstring(source)
 				if fn then
+					local _, execOk = _0xV()
+					if not execOk then return end
 					local okRun, runErr = pcall(fn)
 					if okRun then
-						onStatus("Launched " .. entry.name, Color3.fromRGB(99, 179, 149))
+						onStatus(_0xD(80) .. entry.name, Color3.fromRGB(99, 179, 149))
 						return
 					else
-						onStatus(entry.name .. " runtime error", Color3.fromRGB(212, 86, 86))
-						warn("[Gotcha Extra:" .. entry.name .. "]", runErr)
+						onStatus(entry.name .. _0xD(81), Color3.fromRGB(212, 86, 86))
+						warn(_0xD(82) .. entry.name .. "]", runErr)
 						return
 					end
 				else
-					warn("[Gotcha Extra:" .. entry.name .. " compile]", compileErr)
+					warn(_0xD(82) .. entry.name .. _0xD(83), compileErr)
 				end
 			end
 		end
-		onStatus("Failed to fetch " .. entry.name, Color3.fromRGB(212, 86, 86))
+		onStatus(_0xD(84) .. entry.name, Color3.fromRGB(212, 86, 86))
 	end)
 end
-
-local function buildCharacterRig(sourceChar)
+local function _0x9CB0Eb1_(sourceChar)
 	if not sourceChar then
 		return nil
 	end
-
 	local prevArchivable = sourceChar.Archivable
 	sourceChar.Archivable = true
 	local clone = sourceChar:Clone()
 	sourceChar.Archivable = prevArchivable
-
 	if not clone then
 		return nil
 	end
-
 	for _, desc in ipairs(clone:GetDescendants()) do
-		if desc:IsA("Script") or desc:IsA("LocalScript") or desc:IsA("ModuleScript") or desc:IsA("BillboardGui") or desc:IsA("Sound") then
+		if desc:IsA(_0xD(85)) or desc:IsA(_0xD(86)) or desc:IsA(_0xD(87)) or desc:IsA(_0xD(68)) or desc:IsA(_0xD(88)) then
 			desc:Destroy()
-		elseif desc:IsA("BasePart") then
+		elseif desc:IsA(_0xD(89)) then
 			desc.Anchored = true
 			desc.CanCollide = false
 			desc.CastShadow = false
 		end
 	end
-
-	local root = clone:FindFirstChild("HumanoidRootPart") or clone.PrimaryPart
+	local root = clone:FindFirstChild(_0xD(90)) or clone.PrimaryPart
 	if root then
 		clone.PrimaryPart = root
 		clone:PivotTo(CFrame.new(0, 0, 0))
 	end
-
 	return clone
 end
-
-local function stripRichTextTags(raw)
+local function _0xddE2941O(raw)
 	local cleaned = tostring(raw or "")
-	cleaned = cleaned:gsub("<[^>]->", "")
-	cleaned = cleaned:gsub("^%s+", ""):gsub("%s+$", "")
+	cleaned = cleaned:gsub(_0xD(91), "")
+	cleaned = cleaned:gsub(_0xD(28), ""):gsub(_0xD(29), "")
 	return cleaned
 end
-
-local function extractTitleVisuals(titleInstance)
+local function _0x4f_7d6Ee(titleInstance)
 	local items = {}
 	if not titleInstance then
 		return items
 	end
-
-	local source = titleInstance:IsA("BillboardGui") and titleInstance or titleInstance:FindFirstChildWhichIsA("BillboardGui", true)
+	local source = titleInstance:IsA(_0xD(68)) and titleInstance or titleInstance:FindFirstChildWhichIsA(_0xD(68), true)
 	if not source then
 		return items
 	end
-
 	local function getLayoutOrder(inst, fallback)
 		local ok, val = pcall(function() return inst.LayoutOrder end)
-		return (ok and type(val) == "number") and val or fallback
+		return (ok and type(val) == _0xD(92)) and val or fallback
 	end
-
 	for idx, child in ipairs(source:GetDescendants()) do
-		if child:IsA("ImageLabel") or child:IsA("ImageButton") then
-			local rawImg = tostring(child.Image or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if child:IsA(_0xD(72)) or child:IsA(_0xD(73)) then
+			local rawImg = tostring(child.Image or ""):gsub(_0xD(28), ""):gsub(_0xD(29), "")
 			if rawImg ~= "" then
-				local normalizedImg = normalizeAssetId(rawImg, rawImg)
-				local grad = child:FindFirstChildOfClass("UIGradient")
+				local normalizedImg = _0xN(rawImg, rawImg)
+				local grad = child:FindFirstChildOfClass(_0xD(93))
 				table.insert(items, {
-					kind = "Image",
+					kind = _0xD(94),
 					image = normalizedImg,
 					imageColor = child.ImageColor3,
 					imageTransparency = child.ImageTransparency,
@@ -453,21 +701,20 @@ local function extractTitleVisuals(titleInstance)
 					order = getLayoutOrder(child, idx)
 				})
 			end
-		elseif child:IsA("TextLabel") then
+		elseif child:IsA(_0xD(69)) then
 			local rawTxt = tostring(child.Text or "")
 			local isRich = false
 			local okRich, richVal = pcall(function() return child.RichText end)
 			if okRich and richVal == true then
 				isRich = true
-			elseif string.find(rawTxt, "<font", 1, true) or string.find(rawTxt, "<stroke", 1, true) or string.find(rawTxt, "</", 1, true) then
+			elseif string.find(rawTxt, _0xD(95), 1, true) or string.find(rawTxt, _0xD(96), 1, true) or string.find(rawTxt, "</", 1, true) then
 				isRich = true
 			end
-
-			local displayTxt = isRich and stripRichTextTags(rawTxt) or rawTxt
+			local displayTxt = isRich and _0xddE2941O(rawTxt) or rawTxt
 			if displayTxt ~= "" then
-				local grad = child:FindFirstChildOfClass("UIGradient")
+				local grad = child:FindFirstChildOfClass(_0xD(93))
 				table.insert(items, {
-					kind = "Text",
+					kind = _0xD(97),
 					text = displayTxt,
 					textColor = child.TextColor3,
 					textTransparency = child.TextTransparency,
@@ -480,43 +727,36 @@ local function extractTitleVisuals(titleInstance)
 			end
 		end
 	end
-
 	table.sort(items, function(a, b)
 		if a.order ~= b.order then
 			return a.order < b.order
 		end
 		return a.kind < b.kind
 	end)
-
 	return items
 end
-
-local function startAmbientParticles(parentFrame, color, count)
-	local holder = Instance.new("Frame")
-	holder.Name = "AmbientParticles"
+local function _0xl70C81f8(parentFrame, color, count)
+	local holder = Instance.new(_0xD(74))
+	holder.Name = _0xD(98)
 	holder.Size = UDim2.new(1, 0, 1, 0)
 	holder.BackgroundTransparency = 1
 	holder.BorderSizePixel = 0
 	holder.ZIndex = 6
 	holder.Parent = parentFrame
-
 	local rng = Random.new()
 	local particles = {}
-
 	for i = 1, count do
 		local sizePx = rng:NextInteger(2, 4)
-		local dot = Instance.new("Frame")
+		local dot = Instance.new(_0xD(74))
 		dot.Size = UDim2.new(0, sizePx, 0, sizePx)
 		dot.BackgroundColor3 = color
 		dot.BackgroundTransparency = rng:NextNumber(0.52, 0.76)
 		dot.BorderSizePixel = 0
 		dot.ZIndex = 6
 		dot.Parent = holder
-
-		local corner = Instance.new("UICorner")
+		local corner = Instance.new(_0xD(75))
 		corner.CornerRadius = UDim.new(1, 0)
 		corner.Parent = dot
-
 		table.insert(particles, {
 			frame = dot,
 			x = rng:NextNumber(0.04, 0.96),
@@ -528,9 +768,8 @@ local function startAmbientParticles(parentFrame, color, count)
 			baseTransp = dot.BackgroundTransparency
 		})
 	end
-
 	local elapsed = 0
-	local conn = RunService.RenderStepped:Connect(function(dt)
+	local conn = _0xS6.RenderStepped:Connect(function(dt)
 		if not holder.Parent then
 			return
 		end
@@ -538,79 +777,69 @@ local function startAmbientParticles(parentFrame, color, count)
 		for _, p in ipairs(particles) do
 			p.x += p.vx * dt
 			p.y += p.vy * dt
-
 			if p.y < 0.04 then
 				p.y = 0.95
 				p.x = rng:NextNumber(0.04, 0.96)
 			elseif p.y > 0.96 then
 				p.y = 0.05
 			end
-
 			if p.x < 0.03 then
 				p.x = 0.96
 			elseif p.x > 0.97 then
 				p.x = 0.04
 			end
-
 			local pulse = math.sin(elapsed * p.speed + p.phase) * 0.1
 			p.frame.Position = UDim2.new(p.x, 0, p.y, 0)
 			p.frame.BackgroundTransparency = math.clamp(p.baseTransp + pulse, 0.4, 0.86)
 		end
 	end)
-
 	holder.Destroying:Connect(function()
 		if conn then
 			conn:Disconnect()
 		end
 	end)
 end
-
-local function startPulseDotAnimation(dot)
-	local dotScale = Instance.new("UIScale")
+local function _0xA1689E07(dot)
+	local dotScale = Instance.new(_0xD(99))
 	dotScale.Scale = 1
 	dotScale.Parent = dot
-
 	task.spawn(function()
 		while dot and dot.Parent do
-			local t1 = anim(dot, 0.85, { BackgroundTransparency = 0.42 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-			anim(dotScale, 0.85, { Scale = 1.25 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			local t1 = _0x10_c8Dl4(dot, 0.85, { BackgroundTransparency = 0.42 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			_0x10_c8Dl4(dotScale, 0.85, { Scale = 1.25 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			t1.Completed:Wait()
 			if not dot or not dot.Parent then
 				break
 			end
-			local t2 = anim(dot, 0.85, { BackgroundTransparency = 0.02 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-			anim(dotScale, 0.85, { Scale = 1.0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			local t2 = _0x10_c8Dl4(dot, 0.85, { BackgroundTransparency = 0.02 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			_0x10_c8Dl4(dotScale, 0.85, { Scale = 1.0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			t2.Completed:Wait()
 		end
 	end)
 end
-
-local function playIntro(screenGui, C, onDone)
-	local introBox = Instance.new("Frame")
-	introBox.Name = "IntroLoader"
+local function _0x0CFA85O9(_0x34fFFEIO, C, onDone)
+	local introBox = Instance.new(_0xD(74))
+	introBox.Name = _0xD(100)
 	introBox.Size = UDim2.new(0, 220, 0, 68)
 	introBox.Position = UDim2.new(0.5, -110, 0.5, -26)
 	introBox.BackgroundColor3 = C.Sidebar
 	introBox.BackgroundTransparency = 1
 	introBox.BorderSizePixel = 0
 	introBox.ZIndex = 30
-	introBox.Parent = screenGui
-
-	local ic = Instance.new("UICorner")
+	introBox.Parent = _0x34fFFEIO
+	local ic = Instance.new(_0xD(75))
 	ic.CornerRadius = UDim.new(0, 11)
 	ic.Parent = introBox
-
-	local is = Instance.new("UIStroke")
+	local is = Instance.new(_0xD(101))
 	is.Color = C.Border
 	is.Thickness = 1
 	is.Transparency = 1
 	is.Parent = introBox
-
-	local title = Instance.new("TextLabel")
+	local title = Instance.new(_0xD(69))
 	title.Size = UDim2.new(1, -24, 0, 20)
 	title.Position = UDim2.new(0, 12, 0, 10)
 	title.BackgroundTransparency = 1
-	title.Text = "gotcha"
+	title.Text = _0xD(102)
 	title.TextColor3 = C.Text
 	title.TextTransparency = 1
 	title.TextSize = 15
@@ -618,12 +847,11 @@ local function playIntro(screenGui, C, onDone)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.ZIndex = 31
 	title.Parent = introBox
-
-	local sub = Instance.new("TextLabel")
+	local sub = Instance.new(_0xD(69))
 	sub.Size = UDim2.new(1, -24, 0, 14)
 	sub.Position = UDim2.new(0, 12, 0, 29)
 	sub.BackgroundTransparency = 1
-	sub.Text = "loading modules"
+	sub.Text = _0xD(103)
 	sub.TextColor3 = C.Muted
 	sub.TextTransparency = 1
 	sub.TextSize = 11
@@ -631,8 +859,7 @@ local function playIntro(screenGui, C, onDone)
 	sub.TextXAlignment = Enum.TextXAlignment.Left
 	sub.ZIndex = 31
 	sub.Parent = introBox
-
-	local barTrack = Instance.new("Frame")
+	local barTrack = Instance.new(_0xD(74))
 	barTrack.Size = UDim2.new(1, -24, 0, 3)
 	barTrack.Position = UDim2.new(0, 12, 1, -13)
 	barTrack.BackgroundColor3 = C.Row
@@ -640,59 +867,52 @@ local function playIntro(screenGui, C, onDone)
 	barTrack.BorderSizePixel = 0
 	barTrack.ZIndex = 31
 	barTrack.Parent = introBox
-
-	local trackCorner = Instance.new("UICorner")
+	local trackCorner = Instance.new(_0xD(75))
 	trackCorner.CornerRadius = UDim.new(1, 0)
 	trackCorner.Parent = barTrack
-
-	local barFill = Instance.new("Frame")
+	local barFill = Instance.new(_0xD(74))
 	barFill.Size = UDim2.new(0, 0, 1, 0)
 	barFill.BackgroundColor3 = C.Accent
 	barFill.BorderSizePixel = 0
 	barFill.ZIndex = 32
 	barFill.Parent = barTrack
-
-	local fillCorner = Instance.new("UICorner")
+	local fillCorner = Instance.new(_0xD(75))
 	fillCorner.CornerRadius = UDim.new(1, 0)
 	fillCorner.Parent = barFill
-
 	task.spawn(function()
-		anim(introBox, 0.2, { BackgroundTransparency = 0.04, Position = UDim2.new(0.5, -110, 0.5, -34) })
-		anim(is, 0.2, { Transparency = 0 })
-		anim(title, 0.2, { TextTransparency = 0 })
-		anim(sub, 0.2, { TextTransparency = 0 })
-		anim(barTrack, 0.2, { BackgroundTransparency = 0 })
-
-		local fillTween = anim(barFill, 0.65, { Size = UDim2.new(1, 0, 1, 0) })
+		_0x10_c8Dl4(introBox, 0.2, { BackgroundTransparency = 0.04, Position = UDim2.new(0.5, -110, 0.5, -34) })
+		_0x10_c8Dl4(is, 0.2, { Transparency = 0 })
+		_0x10_c8Dl4(title, 0.2, { TextTransparency = 0 })
+		_0x10_c8Dl4(sub, 0.2, { TextTransparency = 0 })
+		_0x10_c8Dl4(barTrack, 0.2, { BackgroundTransparency = 0 })
+		local fillTween = _0x10_c8Dl4(barFill, 0.65, { Size = UDim2.new(1, 0, 1, 0) })
 		fillTween.Completed:Wait()
-		sub.Text = "ready"
+		sub.Text = _0xD(104)
 		task.wait(0.18)
-
-		anim(introBox, 0.2, { BackgroundTransparency = 1, Position = UDim2.new(0.5, -110, 0.5, -42) })
-		anim(is, 0.2, { Transparency = 1 })
-		anim(title, 0.16, { TextTransparency = 1 })
-		anim(sub, 0.16, { TextTransparency = 1 })
-		anim(barTrack, 0.16, { BackgroundTransparency = 1 })
-		anim(barFill, 0.16, { BackgroundTransparency = 1 })
+		_0x10_c8Dl4(introBox, 0.2, { BackgroundTransparency = 1, Position = UDim2.new(0.5, -110, 0.5, -42) })
+		_0x10_c8Dl4(is, 0.2, { Transparency = 1 })
+		_0x10_c8Dl4(title, 0.16, { TextTransparency = 1 })
+		_0x10_c8Dl4(sub, 0.16, { TextTransparency = 1 })
+		_0x10_c8Dl4(barTrack, 0.16, { BackgroundTransparency = 1 })
+		_0x10_c8Dl4(barFill, 0.16, { BackgroundTransparency = 1 })
 		task.wait(0.22)
 		introBox:Destroy()
 		onDone()
 	end)
 end
-
-local function createCapeController(player)
+local function _0x_61a4l2b(player)
+	local cfg = _0xM._k
 	local controller = {
 		equipped = false,
-		meshId = DEFAULT_CAPE_MESH_ID,
-		textureId = DEFAULT_CAPE_TEXTURE_ID,
-		scale = DEFAULT_CAPE_SCALE,
+		meshId = _0xD(9),
+		textureId = _0xD(10),
+		scale = _0xM._g,
 		capePart = nil,
 		renderConn = nil,
 		charConn = nil,
 		onStateChanged = nil,
 	}
-
-	local function destroyCapePart()
+	local function _0xA0031Da4()
 		if controller.renderConn then
 			controller.renderConn:Disconnect()
 			controller.renderConn = nil
@@ -702,26 +922,23 @@ local function createCapeController(player)
 			controller.capePart = nil
 		end
 	end
-
-	local function attachToCharacter(char)
-		destroyCapePart()
-		if not controller.equipped or not char then
+	local function _0x54IFA3a0(char)
+		_0xA0031Da4()
+		local mul, valid = _0xV()
+		if not valid or mul ~= 1 or not controller.equipped or not char then
 			return
 		end
-
-		local torso = char:FindFirstChild("Torso")
-			or char:WaitForChild("Torso", 5)
-			or char:FindFirstChild("UpperTorso")
-			or char:FindFirstChild("HumanoidRootPart")
-		local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 5)
+		local torso = char:FindFirstChild(_0xD(105))
+			or char:WaitForChild(_0xD(105), 5)
+			or char:FindFirstChild(_0xD(106))
+			or char:FindFirstChild(_0xD(90))
+		local hum = char:FindFirstChildOfClass(_0xD(107)) or char:WaitForChild(_0xD(107), 5)
 		if not torso then
 			return
 		end
-
-		local curGY = CAPE_CFG.gravity.Y
-
-		local capePart = Instance.new("Part")
-		capePart.Name = "CapeMesh"
+		local curGY = cfg.g.Y
+		local capePart = Instance.new(_0xD(108))
+		capePart.Name = _0xD(109)
 		capePart.Anchored = true
 		capePart.CanCollide = false
 		capePart.CanQuery = false
@@ -730,108 +947,93 @@ local function createCapeController(player)
 		capePart.Size = Vector3.new(1, 1, 1)
 		capePart.Parent = char
 		controller.capePart = capePart
-
-		local sm = Instance.new("SpecialMesh")
+		local sm = Instance.new(_0xD(110))
 		sm.MeshId = controller.meshId
 		sm.TextureId = controller.textureId
-		sm.Scale = controller.scale
+		sm.Scale = controller.scale * mul
 		sm.Parent = capePart
-
 		local REST_L = Vector3.new(0, -1, 0.15).Unit
 		local bob = { position = Vector3.zero, last = Vector3.zero }
-
-		local function resetBob()
+		local function _0xF925F0_4()
 			local cf = torso.CFrame
-			local p = (cf * CAPE_CFG.anchor).Position + cf:VectorToWorldSpace(REST_L) * CAPE_CFG.length
+			local p = (cf * cfg.a).Position + cf:VectorToWorldSpace(REST_L) * (cfg.l * mul)
 			bob.position, bob.last = p, p
 		end
-		resetBob()
-
-		local function simulate()
+		_0xF925F0_4()
+		local function _0xO2ae983f()
+			local m = _0xV()
 			local torsoCF = torso.CFrame
-			local anchorPos = (torsoCF * CAPE_CFG.anchor).Position
-
+			local anchorPos = (torsoCF * cfg.a).Position
 			local airborne = hum and (hum.FloorMaterial == Enum.Material.Air) or false
-			local targetGY = airborne and -CAPE_CFG.airGravity or CAPE_CFG.gravity.Y
-			curGY += (targetGY - curGY) * math.min(CAPE_CFG.gravitySmooth * CAPE_CFG.stepTime, 1)
-
-			local hFactor = 1 - math.min(CAPE_CFG.drag * CAPE_CFG.stepTime, 0.5)
-			local vFactor = 1 - math.min(CAPE_CFG.vertDrag * CAPE_CFG.stepTime, 0.5)
+			local targetGY = airborne and -cfg.ag or cfg.g.Y
+			curGY += (targetGY - curGY) * math.min(cfg.gs * cfg.st, 1)
+			local hFactor = 1 - math.min(cfg.d * cfg.st, 0.5)
+			local vFactor = 1 - math.min(cfg.vd * cfg.st, 0.5)
 			local vel = bob.position - bob.last
 			vel = Vector3.new(vel.X * hFactor, vel.Y * vFactor, vel.Z * hFactor)
-
 			bob.last = bob.position
-			bob.position = bob.position + vel + Vector3.new(0, curGY, 0) * CAPE_CFG.stepTime ^ 2
-
+			bob.position = bob.position + vel + Vector3.new(0, curGY, 0) * cfg.st ^ 2
 			local d = bob.position - anchorPos
 			if d.Magnitude < 1e-4 then
 				d = Vector3.new(0, -1, 0)
 			end
 			local l = torsoCF:VectorToObjectSpace(d.Unit)
-
-			l = Vector3.new(l.X, math.min(l.Y, CAPE_CFG.maxUp), math.max(l.Z, CAPE_CFG.minBack)).Unit
-			bob.position = anchorPos + torsoCF:VectorToWorldSpace(l) * CAPE_CFG.length
+			l = Vector3.new(l.X, math.min(l.Y, cfg.mu), math.max(l.Z, cfg.mb)).Unit
+			bob.position = anchorPos + torsoCF:VectorToWorldSpace(l) * (cfg.l * m)
 		end
-
-		local function shapeForDisplay(l)
-			l = Vector3.new(l.X * CAPE_CFG.sideScale, l.Y, l.Z).Unit
-
+		local function _0xa2C4l2F3(l)
+			l = Vector3.new(l.X * cfg.ss, l.Y, l.Z).Unit
 			local ang = math.acos(math.clamp(l:Dot(REST_L), -1, 1))
-			local maxA = math.rad(CAPE_CFG.maxSwing)
+			local maxA = math.rad(cfg.ms)
 			if ang > maxA then
 				l = REST_L:Lerp(l, maxA / ang).Unit
 			end
 			return l
 		end
-
 		local acc = 0
-		controller.renderConn = RunService.RenderStepped:Connect(function(dt)
-			if not controller.equipped or not char.Parent or not torso.Parent or not capePart.Parent then
-				destroyCapePart()
+		controller.renderConn = _0xS6.RenderStepped:Connect(function(dt)
+			local m, ok = _0xV()
+			if not ok or m ~= 1 or not controller.equipped or not char.Parent or not torso.Parent or not capePart.Parent then
+				_0xA0031Da4()
 				return
 			end
-
 			local torsoCF = torso.CFrame
-			local anchorPos = (torsoCF * CAPE_CFG.anchor).Position
-
-			if (bob.position - anchorPos).Magnitude > CAPE_CFG.length * 3 then
-				resetBob()
+			local anchorPos = (torsoCF * cfg.a).Position
+			if (bob.position - anchorPos).Magnitude > cfg.l * 3 then
+				_0xF925F0_4()
 			end
-
 			acc += math.min(dt, 0.1)
 			local steps = 0
-			while acc >= CAPE_CFG.stepTime and steps < 5 do
-				simulate()
-				acc -= CAPE_CFG.stepTime
+			while acc >= cfg.st and steps < 5 do
+				_0xO2ae983f()
+				acc -= cfg.st
 				steps += 1
 			end
-
 			local d = bob.position - anchorPos
 			local l = torsoCF:VectorToObjectSpace(d.Magnitude > 1e-4 and d.Unit or Vector3.new(0, -1, 0))
-			local dir = torsoCF:VectorToWorldSpace(shapeForDisplay(l))
-
+			local dir = torsoCF:VectorToWorldSpace(_0xa2C4l2F3(l))
 			local up = -dir
 			local right = torsoCF.RightVector
 			right = (right - up * right:Dot(up)).Unit
 			local back = right:Cross(up)
-
 			local frame = CFrame.fromMatrix(anchorPos, right, up, back)
-			capePart.CFrame = frame * CAPE_MESH_ROT * CAPE_MESH_OFFSET
+			capePart.CFrame = frame * _0xM._h * _0xM._i
 		end)
 	end
-
 	controller.charConn = player.CharacterAdded:Connect(function(char)
-		if controller.equipped then
+		local _, ok = _0xV()
+		if ok and controller.equipped then
 			task.defer(function()
-				attachToCharacter(char)
+				_0x54IFA3a0(char)
 			end)
 		end
 	end)
-
 	function controller.setTextureId(newTextureId)
-		controller.textureId = normalizeAssetId(newTextureId, DEFAULT_CAPE_TEXTURE_ID)
+		local _, ok = _0xV()
+		if not ok then return end
+		controller.textureId = _0xN(newTextureId, _0xD(10))
 		if controller.capePart then
-			local sm = controller.capePart:FindFirstChildOfClass("SpecialMesh")
+			local sm = controller.capePart:FindFirstChildOfClass(_0xD(110))
 			if sm then
 				sm.MeshId = controller.meshId
 				sm.TextureId = controller.textureId
@@ -841,51 +1043,68 @@ local function createCapeController(player)
 			controller.onStateChanged()
 		end
 	end
-
 	function controller.setEquipped(state)
+		local _, ok = _0xV()
+		if not ok then
+			controller.equipped = false
+			_0xA0031Da4()
+			return
+		end
 		controller.equipped = (state == true)
 		if controller.equipped then
 			if player.Character then
-				attachToCharacter(player.Character)
+				_0x54IFA3a0(player.Character)
 			end
 		else
-			destroyCapePart()
+			_0xA0031Da4()
 		end
 		if controller.onStateChanged then
 			controller.onStateChanged()
 		end
 	end
-
 	function controller.toggle()
+		local _, ok = _0xV()
+		if not ok then return false end
 		controller.setEquipped(not controller.equipped)
 		return controller.equipped
 	end
-
 	function controller.destroy()
 		controller.equipped = false
-		destroyCapePart()
+		_0xA0031Da4()
 		if controller.charConn then
 			controller.charConn:Disconnect()
 			controller.charConn = nil
 		end
 	end
-
 	return controller
 end
-
-function Module.Init()
-	if not verifyAccess() then
+local _0xc54ODDfc = {
+	{
+		name = _0xD(111),
+		tag = _0xD(112),
+		note = _0xD(113),
+		urls = { 11, 12 }
+	},
+	{
+		name = _0xD(114),
+		tag = _0xD(115),
+		note = _0xD(116),
+		urls = { 13, 14 }
+	}
+}
+local function _0xLaunchUI(_0xECAl_cOD)
+	local _0x1dA091bl, valid = _0xV()
+	if not valid or _0x1dA091bl ~= 1 or _0xECAl_cOD ~= 1 then
 		return
 	end
-
-	local player = Players.LocalPlayer
-	local playerGui = player:WaitForChild("PlayerGui")
-	local characterTitles = ReplicatedStorage:FindFirstChild("CharacterTitles")
-
-	if playerGui:FindFirstChild("GotchaGui") then
-		playerGui.GotchaGui:Destroy()
+	local player = _0xS1.LocalPlayer
+	local _0x50eE6F65 = player:WaitForChild(_0xD(117))
+	local _0x0117FI9E = _0xS2:FindFirstChild(_0xD(8))
+	local _0x113dcaED = _0xD(7)
+	local _0xfclA1E0_ = _0xD(6)
+	if _0x50eE6F65:FindFirstChild(_0x113dcaED) then
+		_0x50eE6F65[_0x113dcaED]:Destroy()
 	end
-
 	local C = {
 		Canvas = Color3.fromRGB(17, 17, 20),
 		Sidebar = Color3.fromRGB(22, 22, 26),
@@ -901,123 +1120,106 @@ function Module.Init()
 		AccentSoft = Color3.fromRGB(54, 96, 82),
 		Danger = Color3.fromRGB(212, 86, 86)
 	}
-
-	local FULL_W, FULL_H = 480, 332
-	local HEADER_H = 42
-
-	local capeController = createCapeController(player)
-
-	local screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "GotchaGui"
-	screenGui.ResetOnSpawn = false
-	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	screenGui.Parent = playerGui
-
-	startLiveAccessWatch(screenGui, player, function()
-		capeController.destroy()
+	local _0xD2aF29ac = _0xM._w[1] * _0x1dA091bl
+	local _0xaF75616a = _0xM._w[2] * _0x1dA091bl
+	local _0xFO4l0d_a = _0xM._w[3] * _0x1dA091bl
+	local _0xl107ElEf = _0x_61a4l2b(player)
+	local _0x34fFFEIO = Instance.new(_0xD(118))
+	_0x34fFFEIO.Name = _0x113dcaED
+	_0x34fFFEIO.ResetOnSpawn = false
+	_0x34fFFEIO.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	_0x34fFFEIO.Parent = _0x50eE6F65
+	_0xWatch(_0x34fFFEIO, player, function()
+		_0xl107ElEf.destroy()
 	end)
-
-	local window = Instance.new("Frame")
-	window.Name = "Window"
-	window.Size = UDim2.new(0, FULL_W, 0, FULL_H)
-	window.Position = UDim2.new(0.5, -FULL_W / 2, 0.5, -FULL_H / 2)
+	local window = Instance.new(_0xD(74))
+	window.Name = _0xD(119)
+	window.Size = UDim2.new(0, _0xD2aF29ac, 0, _0xaF75616a)
+	window.Position = UDim2.new(0.5, -_0xD2aF29ac / 2, 0.5, -_0xaF75616a / 2)
 	window.BackgroundColor3 = C.Canvas
 	window.BackgroundTransparency = 0.06
 	window.BorderSizePixel = 0
 	window.Active = true
 	window.Visible = false
-	window.Parent = screenGui
-
-	local winCorner = Instance.new("UICorner")
+	window.Parent = _0x34fFFEIO
+	local winCorner = Instance.new(_0xD(75))
 	winCorner.CornerRadius = UDim.new(0, 11)
 	winCorner.Parent = window
-
-	local winStroke = Instance.new("UIStroke")
+	local winStroke = Instance.new(_0xD(101))
 	winStroke.Color = C.Border
 	winStroke.Thickness = 1
 	winStroke.Parent = window
-
-	local shadow = Instance.new("ImageLabel")
-	shadow.Name = "Shadow"
+	local shadow = Instance.new(_0xD(72))
+	shadow.Name = _0xD(120)
 	shadow.AnchorPoint = Vector2.new(0.5, 0.5)
 	shadow.Size = UDim2.new(1, 52, 1, 52)
 	shadow.Position = UDim2.new(0.5, 0, 0.5, 5)
 	shadow.BackgroundTransparency = 1
-	shadow.Image = "rbxassetid://6014261993"
+	shadow.Image = _0xD(121)
 	shadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
 	shadow.ImageTransparency = 0.5
 	shadow.ScaleType = Enum.ScaleType.Slice
 	shadow.SliceCenter = Rect.new(49, 49, 450, 450)
 	shadow.ZIndex = 0
 	shadow.Parent = window
-
-	local clip = Instance.new("Frame")
-	clip.Name = "Clip"
+	local clip = Instance.new(_0xD(74))
+	clip.Name = _0xD(122)
 	clip.Size = UDim2.new(1, 0, 1, 0)
 	clip.BackgroundTransparency = 1
 	clip.ClipsDescendants = true
 	clip.ZIndex = 2
 	clip.Parent = window
-
-	local clipCorner = Instance.new("UICorner")
+	local clipCorner = Instance.new(_0xD(75))
 	clipCorner.CornerRadius = UDim.new(0, 11)
 	clipCorner.Parent = clip
-
-	local header = Instance.new("Frame")
-	header.Name = "Header"
-	header.Size = UDim2.new(1, 0, 0, HEADER_H)
+	local header = Instance.new(_0xD(74))
+	header.Name = _0xD(123)
+	header.Size = UDim2.new(1, 0, 0, _0xFO4l0d_a)
 	header.BackgroundColor3 = C.Sidebar
 	header.BorderSizePixel = 0
 	header.ZIndex = 8
 	header.Parent = clip
-
-	local headerLine = Instance.new("Frame")
+	local headerLine = Instance.new(_0xD(74))
 	headerLine.Size = UDim2.new(1, 0, 0, 1)
 	headerLine.Position = UDim2.new(0, 0, 1, -1)
 	headerLine.BackgroundColor3 = C.Border
 	headerLine.BorderSizePixel = 0
 	headerLine.Parent = header
-
-	local pulseDot = Instance.new("Frame")
+	local pulseDot = Instance.new(_0xD(74))
 	pulseDot.Size = UDim2.new(0, 7, 0, 7)
 	pulseDot.Position = UDim2.new(0, 14, 0.5, -3.5)
 	pulseDot.BackgroundColor3 = C.Accent
 	pulseDot.BorderSizePixel = 0
 	pulseDot.ZIndex = 9
 	pulseDot.Parent = header
-
-	local dotCorner = Instance.new("UICorner")
+	local dotCorner = Instance.new(_0xD(75))
 	dotCorner.CornerRadius = UDim.new(1, 0)
 	dotCorner.Parent = pulseDot
-
-	startPulseDotAnimation(pulseDot)
-
-	local brand = Instance.new("TextLabel")
+	_0xA1689E07(pulseDot)
+	local brand = Instance.new(_0xD(69))
 	brand.Size = UDim2.new(0, 80, 1, 0)
 	brand.Position = UDim2.new(0, 27, 0, 0)
 	brand.BackgroundTransparency = 1
-	brand.Text = "gotcha"
+	brand.Text = _0xD(102)
 	brand.TextColor3 = C.Text
 	brand.TextSize = 14
 	brand.Font = Enum.Font.GothamBold
 	brand.TextXAlignment = Enum.TextXAlignment.Left
 	brand.ZIndex = 9
 	brand.Parent = header
-
-	local sectionTag = Instance.new("TextLabel")
+	local sectionTag = Instance.new(_0xD(69))
 	sectionTag.Size = UDim2.new(0, 150, 1, 0)
 	sectionTag.Position = UDim2.new(0, 88, 0, 0)
 	sectionTag.BackgroundTransparency = 1
-	sectionTag.Text = "/ titles"
+	sectionTag.Text = _0xD(124)
 	sectionTag.TextColor3 = C.Muted
 	sectionTag.TextSize = 12
 	sectionTag.Font = Enum.Font.Code
 	sectionTag.TextXAlignment = Enum.TextXAlignment.Left
 	sectionTag.ZIndex = 9
 	sectionTag.Parent = header
-
-	local function makeHeaderControl(label, offsetX, dangerHover)
-		local btn = Instance.new("TextButton")
+	local function _0x53DICEc_(label, offsetX, dangerHover)
+		local btn = Instance.new(_0xD(70))
 		btn.Size = UDim2.new(0, 26, 0, 26)
 		btn.Position = UDim2.new(1, offsetX, 0.5, -13)
 		btn.BackgroundColor3 = C.Row
@@ -1029,175 +1231,153 @@ function Module.Init()
 		btn.ClipsDescendants = true
 		btn.ZIndex = 9
 		btn.Parent = header
-
-		local c = Instance.new("UICorner")
+		local c = Instance.new(_0xD(75))
 		c.CornerRadius = UDim.new(0, 6)
 		c.Parent = btn
-
 		btn.MouseEnter:Connect(function()
-			anim(btn, 0.12, {
+			_0x10_c8Dl4(btn, 0.12, {
 				BackgroundColor3 = dangerHover and C.Danger or C.RowHover,
 				TextColor3 = C.Text
 			})
 		end)
 		btn.MouseLeave:Connect(function()
-			anim(btn, 0.12, {
+			_0x10_c8Dl4(btn, 0.12, {
 				BackgroundColor3 = C.Row,
 				TextColor3 = C.Muted
 			})
 		end)
 		return btn
 	end
-
-	local collapseBtn = makeHeaderControl("-", -62, false)
-	local closeBtn = makeHeaderControl("x", -32, true)
-
-	local bodyContainer = Instance.new("Frame")
-	bodyContainer.Name = "BodyContainer"
-	bodyContainer.Size = UDim2.new(1, 0, 1, -HEADER_H)
-	bodyContainer.Position = UDim2.new(0, 0, 0, HEADER_H)
-	bodyContainer.BackgroundTransparency = 1
-	bodyContainer.ClipsDescendants = true
-	bodyContainer.ZIndex = 2
-	bodyContainer.Parent = clip
-
-	local sidebar = Instance.new("Frame")
-	sidebar.Name = "Sidebar"
-	sidebar.Size = UDim2.new(0, 130, 1, 0)
-	sidebar.Position = UDim2.new(0, 0, 0, 0)
-	sidebar.BackgroundColor3 = C.Sidebar
-	sidebar.BackgroundTransparency = 0.12
-	sidebar.BorderSizePixel = 0
-	sidebar.ZIndex = 4
-	sidebar.Parent = bodyContainer
-
-	local sideLine = Instance.new("Frame")
+	local _0x779l749c = _0x53DICEc_("-", -62, false)
+	local _0xl0D_BFef = _0x53DICEc_("x", -32, true)
+	local _0xE4_1350E = Instance.new(_0xD(74))
+	_0xE4_1350E.Name = _0xD(125)
+	_0xE4_1350E.Size = UDim2.new(1, 0, 1, -_0xFO4l0d_a)
+	_0xE4_1350E.Position = UDim2.new(0, 0, 0, _0xFO4l0d_a)
+	_0xE4_1350E.BackgroundTransparency = 1
+	_0xE4_1350E.ClipsDescendants = true
+	_0xE4_1350E.ZIndex = 2
+	_0xE4_1350E.Parent = clip
+	local _0xce7BDdcl = Instance.new(_0xD(74))
+	_0xce7BDdcl.Name = _0xD(126)
+	_0xce7BDdcl.Size = UDim2.new(0, 130, 1, 0)
+	_0xce7BDdcl.Position = UDim2.new(0, 0, 0, 0)
+	_0xce7BDdcl.BackgroundColor3 = C.Sidebar
+	_0xce7BDdcl.BackgroundTransparency = 0.12
+	_0xce7BDdcl.BorderSizePixel = 0
+	_0xce7BDdcl.ZIndex = 4
+	_0xce7BDdcl.Parent = _0xE4_1350E
+	local sideLine = Instance.new(_0xD(74))
 	sideLine.Size = UDim2.new(0, 1, 1, 0)
 	sideLine.Position = UDim2.new(1, -1, 0, 0)
 	sideLine.BackgroundColor3 = C.Border
 	sideLine.BorderSizePixel = 0
 	sideLine.ZIndex = 5
-	sideLine.Parent = sidebar
-
-	local navList = Instance.new("Frame")
-	navList.Size = UDim2.new(1, -14, 1, -54)
-	navList.Position = UDim2.new(0, 7, 0, 9)
-	navList.BackgroundTransparency = 1
-	navList.ZIndex = 5
-	navList.Parent = sidebar
-
-	local navLayout = Instance.new("UIListLayout")
+	sideLine.Parent = _0xce7BDdcl
+	local _0x1dleF27d = Instance.new(_0xD(74))
+	_0x1dleF27d.Size = UDim2.new(1, -14, 1, -54)
+	_0x1dleF27d.Position = UDim2.new(0, 7, 0, 9)
+	_0x1dleF27d.BackgroundTransparency = 1
+	_0x1dleF27d.ZIndex = 5
+	_0x1dleF27d.Parent = _0xce7BDdcl
+	local navLayout = Instance.new(_0xD(127))
 	navLayout.Padding = UDim.new(0, 4)
-	navLayout.Parent = navList
-
-	local userCard = Instance.new("Frame")
-	userCard.Size = UDim2.new(1, -14, 0, 36)
-	userCard.Position = UDim2.new(0, 7, 1, -43)
-	userCard.BackgroundColor3 = C.Surface
-	userCard.BackgroundTransparency = 0.2
-	userCard.BorderSizePixel = 0
-	userCard.ZIndex = 5
-	userCard.Parent = sidebar
-
-	local ucCorner = Instance.new("UICorner")
+	navLayout.Parent = _0x1dleF27d
+	local _0x6AcECD3d = Instance.new(_0xD(74))
+	_0x6AcECD3d.Size = UDim2.new(1, -14, 0, 36)
+	_0x6AcECD3d.Position = UDim2.new(0, 7, 1, -43)
+	_0x6AcECD3d.BackgroundColor3 = C.Surface
+	_0x6AcECD3d.BackgroundTransparency = 0.2
+	_0x6AcECD3d.BorderSizePixel = 0
+	_0x6AcECD3d.ZIndex = 5
+	_0x6AcECD3d.Parent = _0xce7BDdcl
+	local ucCorner = Instance.new(_0xD(75))
 	ucCorner.CornerRadius = UDim.new(0, 7)
-	ucCorner.Parent = userCard
-
-	local ucStroke = Instance.new("UIStroke")
+	ucCorner.Parent = _0x6AcECD3d
+	local ucStroke = Instance.new(_0xD(101))
 	ucStroke.Color = C.Border
 	ucStroke.Thickness = 1
-	ucStroke.Parent = userCard
-
-	local avatarImg = Instance.new("ImageLabel")
-	avatarImg.Size = UDim2.new(0, 24, 0, 24)
-	avatarImg.Position = UDim2.new(0, 6, 0.5, -12)
-	avatarImg.BackgroundColor3 = C.Canvas
-	avatarImg.BorderSizePixel = 0
-	avatarImg.ZIndex = 6
-	avatarImg.Parent = userCard
-
-	local avCorner = Instance.new("UICorner")
+	ucStroke.Parent = _0x6AcECD3d
+	local _0xfO823dO0 = Instance.new(_0xD(72))
+	_0xfO823dO0.Size = UDim2.new(0, 24, 0, 24)
+	_0xfO823dO0.Position = UDim2.new(0, 6, 0.5, -12)
+	_0xfO823dO0.BackgroundColor3 = C.Canvas
+	_0xfO823dO0.BorderSizePixel = 0
+	_0xfO823dO0.ZIndex = 6
+	_0xfO823dO0.Parent = _0x6AcECD3d
+	local avCorner = Instance.new(_0xD(75))
 	avCorner.CornerRadius = UDim.new(1, 0)
-	avCorner.Parent = avatarImg
-
+	avCorner.Parent = _0xfO823dO0
 	task.spawn(function()
 		local ok, thumb = pcall(function()
-			return Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+			return _0xS1:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
 		end)
-		if ok and thumb and avatarImg.Parent then
-			avatarImg.Image = thumb
+		if ok and thumb and _0xfO823dO0.Parent then
+			_0xfO823dO0.Image = thumb
 		end
 	end)
-
-	local footerUser = Instance.new("TextLabel")
-	footerUser.Size = UDim2.new(1, -40, 1, 0)
-	footerUser.Position = UDim2.new(0, 35, 0, 0)
-	footerUser.BackgroundTransparency = 1
-	footerUser.Text = player.Name
-	footerUser.TextColor3 = C.Text
-	footerUser.TextSize = 11
-	footerUser.Font = Enum.Font.Code
-	footerUser.TextXAlignment = Enum.TextXAlignment.Left
-	footerUser.TextTruncate = Enum.TextTruncate.AtEnd
-	footerUser.ZIndex = 6
-	footerUser.Parent = userCard
-
-	local contentArea = Instance.new("Frame")
-	contentArea.Name = "Content"
-	contentArea.Size = UDim2.new(1, -130, 1, 0)
-	contentArea.Position = UDim2.new(0, 130, 0, 0)
-	contentArea.BackgroundTransparency = 1
-	contentArea.ClipsDescendants = true
-	contentArea.ZIndex = 3
-	contentArea.Parent = bodyContainer
-
-	startAmbientParticles(bodyContainer, C.Accent, 24)
-
-	local statusText = Instance.new("TextLabel")
-	statusText.Size = UDim2.new(1, -85, 0, 20)
-	statusText.Position = UDim2.new(0, 12, 1, -24)
-	statusText.BackgroundTransparency = 1
-	statusText.Text = "Ready"
-	statusText.TextColor3 = C.Muted
-	statusText.TextSize = 11
-	statusText.Font = Enum.Font.Gotham
-	statusText.TextXAlignment = Enum.TextXAlignment.Left
-	statusText.TextTruncate = Enum.TextTruncate.AtEnd
-	statusText.ZIndex = 8
-	statusText.Parent = contentArea
-
-	local hintText = Instance.new("TextLabel")
-	hintText.Size = UDim2.new(0, 75, 0, 20)
-	hintText.Position = UDim2.new(1, -87, 1, -24)
-	hintText.BackgroundTransparency = 1
-	hintText.Text = "[ F ] search"
-	hintText.TextColor3 = C.Muted
-	hintText.TextSize = 10
-	hintText.Font = Enum.Font.Code
-	hintText.TextXAlignment = Enum.TextXAlignment.Right
-	hintText.ZIndex = 8
-	hintText.Parent = contentArea
-
-	local statusToken = 0
-	local function setStatus(msg, color)
-		statusToken += 1
-		local current = statusToken
-		statusText.Text = msg
-		statusText.TextColor3 = color or C.Accent
+	local _0xDCedFl42 = Instance.new(_0xD(69))
+	_0xDCedFl42.Size = UDim2.new(1, -40, 1, 0)
+	_0xDCedFl42.Position = UDim2.new(0, 35, 0, 0)
+	_0xDCedFl42.BackgroundTransparency = 1
+	_0xDCedFl42.Text = player.Name
+	_0xDCedFl42.TextColor3 = C.Text
+	_0xDCedFl42.TextSize = 11
+	_0xDCedFl42.Font = Enum.Font.Code
+	_0xDCedFl42.TextXAlignment = Enum.TextXAlignment.Left
+	_0xDCedFl42.TextTruncate = Enum.TextTruncate.AtEnd
+	_0xDCedFl42.ZIndex = 6
+	_0xDCedFl42.Parent = _0x6AcECD3d
+	local _0xOdB61B7a = Instance.new(_0xD(74))
+	_0xOdB61B7a.Name = _0xD(128)
+	_0xOdB61B7a.Size = UDim2.new(1, -130, 1, 0)
+	_0xOdB61B7a.Position = UDim2.new(0, 130, 0, 0)
+	_0xOdB61B7a.BackgroundTransparency = 1
+	_0xOdB61B7a.ClipsDescendants = true
+	_0xOdB61B7a.ZIndex = 3
+	_0xOdB61B7a.Parent = _0xE4_1350E
+	_0xl70C81f8(_0xE4_1350E, C.Accent, 24)
+	local _0x0d1bFA5E = Instance.new(_0xD(69))
+	_0x0d1bFA5E.Size = UDim2.new(1, -85, 0, 20)
+	_0x0d1bFA5E.Position = UDim2.new(0, 12, 1, -24)
+	_0x0d1bFA5E.BackgroundTransparency = 1
+	_0x0d1bFA5E.Text = _0xD(129)
+	_0x0d1bFA5E.TextColor3 = C.Muted
+	_0x0d1bFA5E.TextSize = 11
+	_0x0d1bFA5E.Font = Enum.Font.Gotham
+	_0x0d1bFA5E.TextXAlignment = Enum.TextXAlignment.Left
+	_0x0d1bFA5E.TextTruncate = Enum.TextTruncate.AtEnd
+	_0x0d1bFA5E.ZIndex = 8
+	_0x0d1bFA5E.Parent = _0xOdB61B7a
+	local _0x3_bDO159 = Instance.new(_0xD(69))
+	_0x3_bDO159.Size = UDim2.new(0, 75, 0, 20)
+	_0x3_bDO159.Position = UDim2.new(1, -87, 1, -24)
+	_0x3_bDO159.BackgroundTransparency = 1
+	_0x3_bDO159.Text = _0xD(130)
+	_0x3_bDO159.TextColor3 = C.Muted
+	_0x3_bDO159.TextSize = 10
+	_0x3_bDO159.Font = Enum.Font.Code
+	_0x3_bDO159.TextXAlignment = Enum.TextXAlignment.Right
+	_0x3_bDO159.ZIndex = 8
+	_0x3_bDO159.Parent = _0xOdB61B7a
+	local _0x1OAbB8OC = 0
+	local function _0x77168AA0(msg, color)
+		_0x1OAbB8OC += 1
+		local current = _0x1OAbB8OC
+		_0x0d1bFA5E.Text = msg
+		_0x0d1bFA5E.TextColor3 = color or C.Accent
 		task.delay(2.4, function()
-			if statusToken == current then
-				statusText.Text = "Ready"
-				statusText.TextColor3 = C.Muted
+			if _0x1OAbB8OC == current then
+				_0x0d1bFA5E.Text = _0xD(129)
+				_0x0d1bFA5E.TextColor3 = C.Muted
 			end
 		end)
 	end
-
 	local tabs = {}
-	local currentTab = nil
-	local tabSwitchToken = 0
-
-	local function createTab(title)
-		local btn = Instance.new("TextButton")
+	local _0x1d22ed7l = nil
+	local _0x_4OEf06_ = 0
+	local function _0xIC6Ea_Oe(title)
+		local btn = Instance.new(_0xD(70))
 		btn.Size = UDim2.new(1, 0, 0, 32)
 		btn.BackgroundColor3 = C.Sidebar
 		btn.BackgroundTransparency = 0.25
@@ -1205,13 +1385,11 @@ function Module.Init()
 		btn.AutoButtonColor = false
 		btn.ClipsDescendants = true
 		btn.ZIndex = 5
-		btn.Parent = navList
-
-		local c = Instance.new("UICorner")
+		btn.Parent = _0x1dleF27d
+		local c = Instance.new(_0xD(75))
 		c.CornerRadius = UDim.new(0, 7)
 		c.Parent = btn
-
-		local bar = Instance.new("Frame")
+		local bar = Instance.new(_0xD(74))
 		bar.Size = UDim2.new(0, 2.5, 0, 14)
 		bar.Position = UDim2.new(0, 5, 0.5, -7)
 		bar.BackgroundColor3 = C.Accent
@@ -1219,12 +1397,10 @@ function Module.Init()
 		bar.BorderSizePixel = 0
 		bar.ZIndex = 6
 		bar.Parent = btn
-
-		local barCorner = Instance.new("UICorner")
+		local barCorner = Instance.new(_0xD(75))
 		barCorner.CornerRadius = UDim.new(1, 0)
 		barCorner.Parent = bar
-
-		local lbl = Instance.new("TextLabel")
+		local lbl = Instance.new(_0xD(69))
 		lbl.Size = UDim2.new(1, -18, 1, 0)
 		lbl.Position = UDim2.new(0, 14, 0, 0)
 		lbl.BackgroundTransparency = 1
@@ -1235,20 +1411,17 @@ function Module.Init()
 		lbl.TextXAlignment = Enum.TextXAlignment.Left
 		lbl.ZIndex = 6
 		lbl.Parent = btn
-
-		local page = Instance.new("Frame")
-		page.Name = title .. "Page"
+		local page = Instance.new(_0xD(74))
+		page.Name = title .. _0xD(131)
 		page.Size = UDim2.new(1, -24, 1, -34)
 		page.Position = UDim2.new(0, 12, 0, 8)
 		page.BackgroundTransparency = 1
 		page.Visible = false
 		page.ZIndex = 5
-		page.Parent = contentArea
-
-		local pageScale = Instance.new("UIScale")
+		page.Parent = _0xOdB61B7a
+		local pageScale = Instance.new(_0xD(99))
 		pageScale.Scale = 1
 		pageScale.Parent = page
-
 		local tabObj = {
 			name = title,
 			btn = btn,
@@ -1260,30 +1433,26 @@ function Module.Init()
 			opacities = nil
 		}
 		table.insert(tabs, tabObj)
-
 		local function activate(instant)
-			if currentTab == tabObj and not instant then
+			if _0x1d22ed7l == tabObj and not instant then
 				return
 			end
-
-			tabSwitchToken += 1
-			local switchId = tabSwitchToken
-			local prevTab = currentTab
-			currentTab = tabObj
-
+			_0x_4OEf06_ += 1
+			local switchId = _0x_4OEf06_
+			local prevTab = _0x1d22ed7l
+			_0x1d22ed7l = tabObj
 			for _, t in ipairs(tabs) do
 				local active = (t == tabObj)
-				anim(t.btn, instant and 0 or 0.16, {
+				_0x10_c8Dl4(t.btn, instant and 0 or 0.16, {
 					BackgroundColor3 = active and C.Row or C.Sidebar,
 					BackgroundTransparency = active and 0.12 or 0.4
 				})
-				anim(t.lbl, instant and 0 or 0.16, { TextColor3 = active and C.Text or C.Muted })
-				anim(t.bar, instant and 0 or 0.22, {
+				_0x10_c8Dl4(t.lbl, instant and 0 or 0.16, { TextColor3 = active and C.Text or C.Muted })
+				_0x10_c8Dl4(t.bar, instant and 0 or 0.22, {
 					BackgroundTransparency = active and 0 or 1,
 					Size = active and UDim2.new(0, 2.5, 0, 17) or UDim2.new(0, 2.5, 0, 6)
 				}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			end
-
 			if instant then
 				sectionTag.Text = "/ " .. string.lower(title)
 				sectionTag.Position = UDim2.new(0, 88, 0, 0)
@@ -1295,45 +1464,42 @@ function Module.Init()
 				end
 				return
 			end
-
-			anim(sectionTag, 0.1, {
+			_0x10_c8Dl4(sectionTag, 0.1, {
 				Position = UDim2.new(0, 88, 0, -5),
 				TextTransparency = 1
 			}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 			task.delay(0.1, function()
-				if tabSwitchToken ~= switchId then
+				if _0x_4OEf06_ ~= switchId then
 					return
 				end
 				sectionTag.Text = "/ " .. string.lower(title)
 				sectionTag.Position = UDim2.new(0, 88, 0, 5)
-				anim(sectionTag, 0.15, {
+				_0x10_c8Dl4(sectionTag, 0.15, {
 					Position = UDim2.new(0, 88, 0, 0),
 					TextTransparency = 0
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 			end)
-
 			if prevTab and prevTab ~= tabObj and prevTab.page.Visible then
 				if not prevTab.opacities then
-					prevTab.opacities = capturePageOpacities(prevTab.page)
+					prevTab.opacities = _0x3EaBf4lB(prevTab.page)
 				end
-				applyPageFade(prevTab.page, prevTab.opacities, true, 0.12)
-				anim(prevTab.pageScale, 0.14, { Scale = 0.985 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-				local outTween = anim(prevTab.page, 0.14, {
+				_0xbffa0l17(prevTab.page, prevTab.opacities, true, 0.12)
+				_0x10_c8Dl4(prevTab.pageScale, 0.14, { Scale = 0.985 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				local outTween = _0x10_c8Dl4(prevTab.page, 0.14, {
 					Position = UDim2.new(0, 2, 0, 8)
 				}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 				local outPage = prevTab.page
 				local outScale = prevTab.pageScale
 				outTween.Completed:Connect(function()
-					if currentTab ~= prevTab then
+					if _0x1d22ed7l ~= prevTab then
 						outPage.Visible = false
 						outPage.Position = UDim2.new(0, 12, 0, 8)
 						outScale.Scale = 1
 					end
 				end)
 			end
-
 			if not tabObj.opacities then
-				tabObj.opacities = capturePageOpacities(tabObj.page)
+				tabObj.opacities = _0x3EaBf4lB(tabObj.page)
 			end
 			tabObj.page.Position = UDim2.new(0, 24, 0, 8)
 			tabObj.pageScale.Scale = 0.985
@@ -1348,57 +1514,50 @@ function Module.Init()
 					end
 				end
 			end
-
-			anim(tabObj.page, 0.22, {
+			_0x10_c8Dl4(tabObj.page, 0.22, {
 				Position = UDim2.new(0, 12, 0, 8)
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			anim(tabObj.pageScale, 0.22, {
+			_0x10_c8Dl4(tabObj.pageScale, 0.22, {
 				Scale = 1
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			applyPageFade(tabObj.page, tabObj.opacities, false, 0.18)
+			_0xbffa0l17(tabObj.page, tabObj.opacities, false, 0.18)
 		end
-
 		btn.MouseEnter:Connect(function()
-			if currentTab ~= tabObj then
-				anim(btn, 0.12, { BackgroundColor3 = C.Surface, BackgroundTransparency = 0.25 })
-				anim(lbl, 0.12, { TextColor3 = C.Text })
-				anim(bar, 0.12, { BackgroundTransparency = 0.55, Size = UDim2.new(0, 2.5, 0, 10) })
+			if _0x1d22ed7l ~= tabObj then
+				_0x10_c8Dl4(btn, 0.12, { BackgroundColor3 = C.Surface, BackgroundTransparency = 0.25 })
+				_0x10_c8Dl4(lbl, 0.12, { TextColor3 = C.Text })
+				_0x10_c8Dl4(bar, 0.12, { BackgroundTransparency = 0.55, Size = UDim2.new(0, 2.5, 0, 10) })
 			end
 		end)
 		btn.MouseLeave:Connect(function()
-			if currentTab ~= tabObj then
-				anim(btn, 0.12, { BackgroundColor3 = C.Sidebar, BackgroundTransparency = 0.4 })
-				anim(lbl, 0.12, { TextColor3 = C.Muted })
-				anim(bar, 0.12, { BackgroundTransparency = 1, Size = UDim2.new(0, 2.5, 0, 6) })
+			if _0x1d22ed7l ~= tabObj then
+				_0x10_c8Dl4(btn, 0.12, { BackgroundColor3 = C.Sidebar, BackgroundTransparency = 0.4 })
+				_0x10_c8Dl4(lbl, 0.12, { TextColor3 = C.Muted })
+				_0x10_c8Dl4(bar, 0.12, { BackgroundTransparency = 1, Size = UDim2.new(0, 2.5, 0, 6) })
 			end
 		end)
 		btn.MouseButton1Click:Connect(function()
-			spawnRipple(btn, C.Accent)
+			_0xd4IE098d(btn, C.Accent)
 			activate(false)
 		end)
-
 		return page, activate, tabObj
 	end
-
-	local function makeSearch(parent, placeholder)
-		local holder = Instance.new("Frame")
+	local function _0xbF5ld003(parent, placeholder)
+		local holder = Instance.new(_0xD(74))
 		holder.Size = UDim2.new(1, 0, 0, 30)
 		holder.BackgroundColor3 = C.Surface
 		holder.BackgroundTransparency = 0.45
 		holder.BorderSizePixel = 0
 		holder.ZIndex = 7
 		holder.Parent = parent
-
-		local c = Instance.new("UICorner")
+		local c = Instance.new(_0xD(75))
 		c.CornerRadius = UDim.new(0, 7)
 		c.Parent = holder
-
-		local s = Instance.new("UIStroke")
+		local s = Instance.new(_0xD(101))
 		s.Color = C.Border
 		s.Thickness = 1
 		s.Parent = holder
-
-		local box = Instance.new("TextBox")
+		local box = Instance.new(_0xD(71))
 		box.Size = UDim2.new(1, -34, 1, 0)
 		box.Position = UDim2.new(0, 10, 0, 0)
 		box.BackgroundTransparency = 1
@@ -1412,8 +1571,7 @@ function Module.Init()
 		box.ClearTextOnFocus = false
 		box.ZIndex = 8
 		box.Parent = holder
-
-		local clearX = Instance.new("TextButton")
+		local clearX = Instance.new(_0xD(70))
 		clearX.Size = UDim2.new(0, 20, 0, 20)
 		clearX.Position = UDim2.new(1, -24, 0.5, -10)
 		clearX.BackgroundColor3 = C.Row
@@ -1425,33 +1583,28 @@ function Module.Init()
 		clearX.AutoButtonColor = false
 		clearX.ZIndex = 8
 		clearX.Parent = holder
-
-		local xc = Instance.new("UICorner")
+		local xc = Instance.new(_0xD(75))
 		xc.CornerRadius = UDim.new(0, 5)
 		xc.Parent = clearX
-
 		clearX.MouseButton1Click:Connect(function()
 			box.Text = ""
 			box:CaptureFocus()
 		end)
-
-		box:GetPropertyChangedSignal("Text"):Connect(function()
+		box:GetPropertyChangedSignal(_0xD(97)):Connect(function()
 			clearX.Visible = (#box.Text > 0)
 		end)
-
 		box.Focused:Connect(function()
-			anim(s, 0.14, { Color = C.Accent })
-			anim(holder, 0.14, { BackgroundTransparency = 0.22 })
+			_0x10_c8Dl4(s, 0.14, { Color = C.Accent })
+			_0x10_c8Dl4(holder, 0.14, { BackgroundTransparency = 0.22 })
 		end)
 		box.FocusLost:Connect(function()
-			anim(s, 0.14, { Color = C.Border })
-			anim(holder, 0.14, { BackgroundTransparency = 0.45 })
+			_0x10_c8Dl4(s, 0.14, { Color = C.Border })
+			_0x10_c8Dl4(holder, 0.14, { BackgroundTransparency = 0.45 })
 		end)
 		return box
 	end
-
-	local function makeScroll(parent, topOffset, bottomReserve, itemGap)
-		local sf = Instance.new("ScrollingFrame")
+	local function _0xfEfd1Dfc(parent, topOffset, bottomReserve, itemGap)
+		local sf = Instance.new(_0xD(132))
 		sf.Position = UDim2.new(0, 0, 0, topOffset)
 		sf.Size = UDim2.new(1, 0, 1, -(topOffset + bottomReserve))
 		sf.BackgroundColor3 = C.Surface
@@ -1463,33 +1616,27 @@ function Module.Init()
 		sf.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		sf.ZIndex = 5
 		sf.Parent = parent
-
-		local c = Instance.new("UICorner")
+		local c = Instance.new(_0xD(75))
 		c.CornerRadius = UDim.new(0, 7)
 		c.Parent = sf
-
-		local s = Instance.new("UIStroke")
+		local s = Instance.new(_0xD(101))
 		s.Color = C.Border
 		s.Thickness = 1
 		s.Parent = sf
-
-		local pad = Instance.new("UIPadding")
+		local pad = Instance.new(_0xD(133))
 		pad.PaddingTop = UDim.new(0, 6)
 		pad.PaddingBottom = UDim.new(0, 6)
 		pad.PaddingLeft = UDim.new(0, 6)
 		pad.PaddingRight = UDim.new(0, 6)
 		pad.Parent = sf
-
-		local layout = Instance.new("UIListLayout")
+		local layout = Instance.new(_0xD(127))
 		layout.SortOrder = Enum.SortOrder.LayoutOrder
 		layout.Padding = UDim.new(0, itemGap or 5)
 		layout.Parent = sf
-
 		return sf
 	end
-
-	local function makeAction(parent, text, pos, size)
-		local btn = Instance.new("TextButton")
+	local function _0xedcbCF1B(parent, text, pos, size)
+		local btn = Instance.new(_0xD(70))
 		btn.Position = pos
 		btn.Size = size
 		btn.BackgroundColor3 = C.Row
@@ -1502,102 +1649,89 @@ function Module.Init()
 		btn.ClipsDescendants = true
 		btn.ZIndex = 7
 		btn.Parent = parent
-
-		local c = Instance.new("UICorner")
+		local c = Instance.new(_0xD(75))
 		c.CornerRadius = UDim.new(0, 7)
 		c.Parent = btn
-
-		local s = Instance.new("UIStroke")
+		local s = Instance.new(_0xD(101))
 		s.Color = C.Border
 		s.Thickness = 1
 		s.Parent = btn
-
 		btn.MouseEnter:Connect(function()
-			anim(btn, 0.12, { BackgroundColor3 = C.RowHover, BackgroundTransparency = 0.12 })
-			anim(s, 0.12, { Color = C.BorderLight })
+			_0x10_c8Dl4(btn, 0.12, { BackgroundColor3 = C.RowHover, BackgroundTransparency = 0.12 })
+			_0x10_c8Dl4(s, 0.12, { Color = C.BorderLight })
 		end)
 		btn.MouseLeave:Connect(function()
-			anim(btn, 0.12, { BackgroundColor3 = C.Row, BackgroundTransparency = 0.22 })
-			anim(s, 0.12, { Color = C.Border })
+			_0x10_c8Dl4(btn, 0.12, { BackgroundColor3 = C.Row, BackgroundTransparency = 0.22 })
+			_0x10_c8Dl4(s, 0.12, { Color = C.Border })
 		end)
 		return btn
 	end
-
-	local titlesPage, openTitlesTab, titlesTabObj = createTab("Titles")
-	local capePage, _, capeTabObj = createTab("Cape")
-	local playersPage, _, playersTabObj = createTab("Players")
-	local extraPage = createTab("Extra")
-	local systemPage = createTab("System")
-
-	-- Titles Tab
-	local titleFilter = makeSearch(titlesPage, "Filter titles...")
-	titlesTabObj.searchBox = titleFilter
-	local titlesList = makeScroll(titlesPage, 36, 4, 6)
-
-	local titleRows = {}
-
-	local function getEquippedTitleNames()
+	local _0xA5D71Ie2, _0xa7B5FE20, _0xf673a5DB = _0xIC6Ea_Oe(_0xD(134))
+	local _0x04E_Ib47, _, _0xEb1F0Dl5 = _0xIC6Ea_Oe(_0xD(135))
+	local _0x8el7cd4_, _, _0x9f0cFa11 = _0xIC6Ea_Oe(_0xD(136))
+	local _0xff76Oae6 = _0xIC6Ea_Oe(_0xD(137))
+	local _0xB1875379 = _0xIC6Ea_Oe(_0xD(138))
+	local _0xd8f5A5dc = _0xbF5ld003(_0xA5D71Ie2, _0xD(139))
+	_0xf673a5DB.searchBox = _0xd8f5A5dc
+	local _0x15f99cB2 = _0xfEfd1Dfc(_0xA5D71Ie2, 36, 4, 6)
+	local _0xdfIIe1ac = {}
+	local function _0x81DFCefI()
 		local equipped = {}
 		local char = player.Character
-		local head = char and char:FindFirstChild("Head")
+		local head = char and char:FindFirstChild(_0xD(67))
 		if head then
 			for _, child in ipairs(head:GetChildren()) do
-				if child:IsA("BillboardGui") and child:GetAttribute("GotchaEquippedTitle") then
+				if child:IsA(_0xD(68)) and child:GetAttribute(_0xfclA1E0_) then
 					equipped[child.Name] = true
 				end
 			end
 		end
 		return equipped
 	end
-
-	local function refreshEquippedStates()
-		local equipped = getEquippedTitleNames()
-		for titleName, entry in pairs(titleRows) do
+	local function _0xBbIF31CB()
+		local equipped = _0x81DFCefI()
+		for titleName, entry in pairs(_0xdfIIe1ac) do
 			if entry.row and entry.row.Parent then
 				local isEq = equipped[titleName] == true
 				entry.isEquipped = isEq
 				entry.row.LayoutOrder = isEq and 0 or entry.baseOrder
-				anim(entry.row, 0.16, {
+				_0x10_c8Dl4(entry.row, 0.16, {
 					BackgroundColor3 = isEq and C.RowEquipped or C.Row
 				})
-				anim(entry.rowStroke, 0.16, {
+				_0x10_c8Dl4(entry.rowStroke, 0.16, {
 					Color = isEq and C.Accent or C.Border
 				})
-				anim(entry.previewStroke, 0.16, {
+				_0x10_c8Dl4(entry.previewStroke, 0.16, {
 					Color = isEq and C.Accent or C.Border
 				})
-				entry.actionLbl.Text = isEq and "equipped" or "equip"
+				entry.actionLbl.Text = isEq and _0xD(140) or _0xD(141)
 				entry.actionLbl.TextColor3 = isEq and C.Accent or C.Muted
 			end
 		end
 	end
-
-	local function populateTitlePreview(previewBox, titleObj)
+	local function _0x_lOfFCll(previewBox, titleObj)
 		for _, child in ipairs(previewBox:GetChildren()) do
-			if not child:IsA("UICorner") and not child:IsA("UIStroke") then
+			if not child:IsA(_0xD(75)) and not child:IsA(_0xD(101)) then
 				child:Destroy()
 			end
 		end
-
-		local rowContainer = Instance.new("Frame")
+		local rowContainer = Instance.new(_0xD(74))
 		rowContainer.Size = UDim2.new(1, -6, 1, -6)
 		rowContainer.Position = UDim2.new(0, 3, 0, 3)
 		rowContainer.BackgroundTransparency = 1
 		rowContainer.ClipsDescendants = true
 		rowContainer.ZIndex = 7
 		rowContainer.Parent = previewBox
-
-		local listLayout = Instance.new("UIListLayout")
+		local listLayout = Instance.new(_0xD(127))
 		listLayout.FillDirection = Enum.FillDirection.Horizontal
 		listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		listLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 		listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 		listLayout.Padding = UDim.new(0, 4)
 		listLayout.Parent = rowContainer
-
-		local visuals = extractTitleVisuals(titleObj)
+		local visuals = _0x4f_7d6Ee(titleObj)
 		if #visuals == 0 then
-			local fallbackLbl = Instance.new("TextLabel")
+			local fallbackLbl = Instance.new(_0xD(69))
 			fallbackLbl.Size = UDim2.new(1, 0, 1, 0)
 			fallbackLbl.BackgroundTransparency = 1
 			fallbackLbl.Text = titleObj.Name
@@ -1606,25 +1740,22 @@ function Module.Init()
 			fallbackLbl.Font = Enum.Font.Code
 			fallbackLbl.ZIndex = 8
 			fallbackLbl.Parent = rowContainer
-
-			local constraint = Instance.new("UITextSizeConstraint")
+			local constraint = Instance.new(_0xD(142))
 			constraint.MinTextSize = 9
 			constraint.MaxTextSize = 14
 			constraint.Parent = fallbackLbl
 			return
 		end
-
 		local hasImage = false
 		for _, item in ipairs(visuals) do
-			if item.kind == "Image" then
+			if item.kind == _0xD(94) then
 				hasImage = true
 				break
 			end
 		end
-
 		for i, item in ipairs(visuals) do
-			if item.kind == "Image" then
-				local img = Instance.new("ImageLabel")
+			if item.kind == _0xD(94) then
+				local img = Instance.new(_0xD(72))
 				img.Size = UDim2.new(0, 24, 0, 24)
 				img.BackgroundTransparency = 1
 				img.Image = item.image
@@ -1634,12 +1765,11 @@ function Module.Init()
 				img.LayoutOrder = i
 				img.ZIndex = 8
 				img.Parent = rowContainer
-
 				if item.gradient then
 					item.gradient.Parent = img
 				end
-			elseif item.kind == "Text" then
-				local lbl = Instance.new("TextLabel")
+			elseif item.kind == _0xD(97) then
+				local lbl = Instance.new(_0xD(69))
 				lbl.AutomaticSize = Enum.AutomaticSize.X
 				lbl.Size = UDim2.new(0, 0, 1, 0)
 				lbl.BackgroundTransparency = 1
@@ -1655,56 +1785,51 @@ function Module.Init()
 				lbl.LayoutOrder = i
 				lbl.ZIndex = 8
 				lbl.Parent = rowContainer
-
-				local constraint = Instance.new("UITextSizeConstraint")
+				local constraint = Instance.new(_0xD(142))
 				constraint.MinTextSize = 10
 				constraint.MaxTextSize = hasImage and 15 or 17
 				constraint.Parent = lbl
-
 				if item.gradient then
 					item.gradient.Parent = lbl
 				end
 			end
 		end
 	end
-
-	local function rebuildTitles(queryStr)
-		table.clear(titleRows)
-		for _, child in ipairs(titlesList:GetChildren()) do
-			if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+	local function _0x8eb41_7a(queryStr)
+		local _, ok = _0xV()
+		if not ok then return end
+		table.clear(_0xdfIIe1ac)
+		for _, child in ipairs(_0x15f99cB2:GetChildren()) do
+			if not child:IsA(_0xD(127)) and not child:IsA(_0xD(133)) then
 				child:Destroy()
 			end
 		end
-
-		if not characterTitles then
-			local emptyLbl = Instance.new("TextLabel")
+		if not _0x0117FI9E then
+			local emptyLbl = Instance.new(_0xD(69))
 			emptyLbl.Size = UDim2.new(1, -12, 0, 28)
 			emptyLbl.BackgroundTransparency = 1
-			emptyLbl.Text = "CharacterTitles folder not found"
+			emptyLbl.Text = _0xD(143)
 			emptyLbl.TextColor3 = C.Muted
 			emptyLbl.TextSize = 11
 			emptyLbl.Font = Enum.Font.Code
 			emptyLbl.ZIndex = 6
-			emptyLbl.Parent = titlesList
-			titlesTabObj.opacities = capturePageOpacities(titlesPage)
+			emptyLbl.Parent = _0x15f99cB2
+			_0xf673a5DB.opacities = _0x3EaBf4lB(_0xA5D71Ie2)
 			return
 		end
-
 		local q = string.lower(queryStr or "")
-		local equipped = getEquippedTitleNames()
-		local items = characterTitles:GetChildren()
+		local equipped = _0x81DFCefI()
+		local items = _0x0117FI9E:GetChildren()
 		table.sort(items, function(a, b)
 			return string.lower(a.Name) < string.lower(b.Name)
 		end)
-
 		local orderIdx = 1
 		for _, titleObj in ipairs(items) do
 			if q == "" or string.find(string.lower(titleObj.Name), q, 1, true) then
 				local isEq = equipped[titleObj.Name] == true
 				local baseOrder = orderIdx
 				orderIdx += 1
-
-				local row = Instance.new("Frame")
+				local row = Instance.new(_0xD(74))
 				row.Name = titleObj.Name
 				row.Size = UDim2.new(1, 0, 0, 48)
 				row.BackgroundColor3 = isEq and C.RowEquipped or C.Row
@@ -1712,18 +1837,15 @@ function Module.Init()
 				row.BorderSizePixel = 0
 				row.LayoutOrder = isEq and 0 or baseOrder
 				row.ZIndex = 6
-				row.Parent = titlesList
-
-				local rc = Instance.new("UICorner")
+				row.Parent = _0x15f99cB2
+				local rc = Instance.new(_0xD(75))
 				rc.CornerRadius = UDim.new(0, 7)
 				rc.Parent = row
-
-				local rowStroke = Instance.new("UIStroke")
+				local rowStroke = Instance.new(_0xD(101))
 				rowStroke.Color = isEq and C.Accent or C.Border
 				rowStroke.Thickness = 1
 				rowStroke.Parent = row
-
-				local previewBox = Instance.new("Frame")
+				local previewBox = Instance.new(_0xD(74))
 				previewBox.Size = UDim2.new(0, 132, 1, -8)
 				previewBox.Position = UDim2.new(0, 4, 0, 4)
 				previewBox.BackgroundColor3 = C.Canvas
@@ -1731,15 +1853,12 @@ function Module.Init()
 				previewBox.ClipsDescendants = true
 				previewBox.ZIndex = 7
 				previewBox.Parent = row
-
-				local previewStroke = Instance.new("UIStroke")
+				local previewStroke = Instance.new(_0xD(101))
 				previewStroke.Color = isEq and C.Accent or C.Border
 				previewStroke.Thickness = 1
 				previewStroke.Parent = previewBox
-
-				populateTitlePreview(previewBox, titleObj)
-
-				local nameLbl = Instance.new("TextLabel")
+				_0x_lOfFCll(previewBox, titleObj)
+				local nameLbl = Instance.new(_0xD(69))
 				nameLbl.Size = UDim2.new(1, -212, 1, 0)
 				nameLbl.Position = UDim2.new(0, 144, 0, 0)
 				nameLbl.BackgroundTransparency = 1
@@ -1751,20 +1870,18 @@ function Module.Init()
 				nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 				nameLbl.ZIndex = 7
 				nameLbl.Parent = row
-
-				local actionLbl = Instance.new("TextLabel")
+				local actionLbl = Instance.new(_0xD(69))
 				actionLbl.Size = UDim2.new(0, 64, 1, 0)
 				actionLbl.Position = UDim2.new(1, -72, 0, 0)
 				actionLbl.BackgroundTransparency = 1
-				actionLbl.Text = isEq and "equipped" or "equip"
+				actionLbl.Text = isEq and _0xD(140) or _0xD(141)
 				actionLbl.TextColor3 = isEq and C.Accent or C.Muted
 				actionLbl.TextSize = 11
 				actionLbl.Font = Enum.Font.Code
 				actionLbl.TextXAlignment = Enum.TextXAlignment.Right
 				actionLbl.ZIndex = 7
 				actionLbl.Parent = row
-
-				local clickBtn = Instance.new("TextButton")
+				local clickBtn = Instance.new(_0xD(70))
 				clickBtn.Size = UDim2.new(1, 0, 1, 0)
 				clickBtn.BackgroundTransparency = 1
 				clickBtn.Text = ""
@@ -1772,63 +1889,60 @@ function Module.Init()
 				clickBtn.ClipsDescendants = true
 				clickBtn.ZIndex = 10
 				clickBtn.Parent = row
-
 				clickBtn.MouseEnter:Connect(function()
-					local entry = titleRows[titleObj.Name]
+					local entry = _0xdfIIe1ac[titleObj.Name]
 					local activeEq = entry and entry.isEquipped
-					anim(row, 0.12, {
+					_0x10_c8Dl4(row, 0.12, {
 						BackgroundColor3 = activeEq and C.RowEquipped or C.RowHover,
 						BackgroundTransparency = 0.08
 					})
-					anim(rowStroke, 0.12, {
+					_0x10_c8Dl4(rowStroke, 0.12, {
 						Color = activeEq and C.Accent or C.BorderLight
 					})
 				end)
 				clickBtn.MouseLeave:Connect(function()
-					local entry = titleRows[titleObj.Name]
+					local entry = _0xdfIIe1ac[titleObj.Name]
 					local activeEq = entry and entry.isEquipped
-					anim(row, 0.12, {
+					_0x10_c8Dl4(row, 0.12, {
 						BackgroundColor3 = activeEq and C.RowEquipped or C.Row,
 						BackgroundTransparency = 0.16
 					})
-					anim(rowStroke, 0.12, {
+					_0x10_c8Dl4(rowStroke, 0.12, {
 						Color = activeEq and C.Accent or C.Border
 					})
 				end)
 				clickBtn.MouseButton1Click:Connect(function()
-					spawnRipple(clickBtn, C.Accent)
+					local _, execOk = _0xV()
+					if not execOk then return end
+					_0xd4IE098d(clickBtn, C.Accent)
 					local char = player.Character
-					local head = char and char:FindFirstChild("Head")
+					local head = char and char:FindFirstChild(_0xD(67))
 					if not head then
-						setStatus("Character head not found", C.Danger)
+						_0x77168AA0(_0xD(144), C.Danger)
 						return
 					end
-
 					local existing = head:FindFirstChild(titleObj.Name)
-					if existing and existing:IsA("BillboardGui") and existing:GetAttribute("GotchaEquippedTitle") then
+					if existing and existing:IsA(_0xD(68)) and existing:GetAttribute(_0xfclA1E0_) then
 						existing:Destroy()
-						setStatus("Unequipped " .. titleObj.Name, C.Muted)
-						refreshEquippedStates()
+						_0x77168AA0(_0xD(145) .. titleObj.Name, C.Muted)
+						_0xBbIF31CB()
 						return
 					end
-
 					for _, child in ipairs(head:GetChildren()) do
-						if child:IsA("BillboardGui") and child:GetAttribute("GotchaEquippedTitle") then
+						if child:IsA(_0xD(68)) and child:GetAttribute(_0xfclA1E0_) then
 							child:Destroy()
 						end
 					end
-
 					local clone = titleObj:Clone()
 					if clone then
 						clone.Name = titleObj.Name
-						clone:SetAttribute("GotchaEquippedTitle", true)
+						clone:SetAttribute(_0xfclA1E0_, true)
 						clone.Parent = head
-						setStatus("Equipped " .. titleObj.Name, C.Accent)
+						_0x77168AA0(_0xD(146) .. titleObj.Name, C.Accent)
 					end
-					refreshEquippedStates()
+					_0xBbIF31CB()
 				end)
-
-				titleRows[titleObj.Name] = {
+				_0xdfIIe1ac[titleObj.Name] = {
 					row = row,
 					rowStroke = rowStroke,
 					previewStroke = previewStroke,
@@ -1838,280 +1952,246 @@ function Module.Init()
 				}
 			end
 		end
-		titlesTabObj.opacities = capturePageOpacities(titlesPage)
+		_0xf673a5DB.opacities = _0x3EaBf4lB(_0xA5D71Ie2)
 	end
-
-	titleFilter:GetPropertyChangedSignal("Text"):Connect(function()
-		rebuildTitles(titleFilter.Text)
+	_0xd8f5A5dc:GetPropertyChangedSignal(_0xD(97)):Connect(function()
+		_0x8eb41_7a(_0xd8f5A5dc.Text)
 	end)
-
 	player.CharacterAdded:Connect(function(char)
-		char:WaitForChild("Head", 10)
+		char:WaitForChild(_0xD(67), 10)
 		task.wait(0.25)
-		rebuildTitles(titleFilter.Text)
+		_0x8eb41_7a(_0xd8f5A5dc.Text)
 	end)
-
-	-- Cape Tab
-	local capePreviewCard = Instance.new("Frame")
-	capePreviewCard.Size = UDim2.new(1, 0, 0, 148)
-	capePreviewCard.Position = UDim2.new(0, 0, 0, 0)
-	capePreviewCard.BackgroundColor3 = C.Surface
-	capePreviewCard.BackgroundTransparency = 0.35
-	capePreviewCard.BorderSizePixel = 0
-	capePreviewCard.ZIndex = 6
-	capePreviewCard.Parent = capePage
-
-	local cpcCorner = Instance.new("UICorner")
+	local _0xa6cE3335 = Instance.new(_0xD(74))
+	_0xa6cE3335.Size = UDim2.new(1, 0, 0, 148)
+	_0xa6cE3335.Position = UDim2.new(0, 0, 0, 0)
+	_0xa6cE3335.BackgroundColor3 = C.Surface
+	_0xa6cE3335.BackgroundTransparency = 0.35
+	_0xa6cE3335.BorderSizePixel = 0
+	_0xa6cE3335.ZIndex = 6
+	_0xa6cE3335.Parent = _0x04E_Ib47
+	local cpcCorner = Instance.new(_0xD(75))
 	cpcCorner.CornerRadius = UDim.new(0, 7)
-	cpcCorner.Parent = capePreviewCard
-
-	local cpcStroke = Instance.new("UIStroke")
+	cpcCorner.Parent = _0xa6cE3335
+	local cpcStroke = Instance.new(_0xD(101))
 	cpcStroke.Color = C.Border
 	cpcStroke.Thickness = 1
-	cpcStroke.Parent = capePreviewCard
-
-	local capeVp = Instance.new("ViewportFrame")
-	capeVp.Size = UDim2.new(1, -8, 1, -8)
-	capeVp.Position = UDim2.new(0, 4, 0, 4)
-	capeVp.BackgroundColor3 = C.Canvas
-	capeVp.BorderSizePixel = 0
-	capeVp.Ambient = Color3.fromRGB(220, 220, 230)
-	capeVp.LightColor = Color3.fromRGB(255, 255, 255)
-	capeVp.ZIndex = 7
-	capeVp.Parent = capePreviewCard
-
-	local capeVpCorner = Instance.new("UICorner")
+	cpcStroke.Parent = _0xa6cE3335
+	local _0xAF8E1b2E = Instance.new(_0xD(147))
+	_0xAF8E1b2E.Size = UDim2.new(1, -8, 1, -8)
+	_0xAF8E1b2E.Position = UDim2.new(0, 4, 0, 4)
+	_0xAF8E1b2E.BackgroundColor3 = C.Canvas
+	_0xAF8E1b2E.BorderSizePixel = 0
+	_0xAF8E1b2E.Ambient = Color3.fromRGB(220, 220, 230)
+	_0xAF8E1b2E.LightColor = Color3.fromRGB(255, 255, 255)
+	_0xAF8E1b2E.ZIndex = 7
+	_0xAF8E1b2E.Parent = _0xa6cE3335
+	local capeVpCorner = Instance.new(_0xD(75))
 	capeVpCorner.CornerRadius = UDim.new(0, 6)
-	capeVpCorner.Parent = capeVp
-
-	local capeCam = Instance.new("Camera")
-	capeCam.FieldOfView = 35
-	capeVp.CurrentCamera = capeCam
-	capeCam.Parent = capeVp
-
-	local capeInfoBadge = Instance.new("TextLabel")
-	capeInfoBadge.Size = UDim2.new(1, -16, 0, 18)
-	capeInfoBadge.Position = UDim2.new(0, 8, 1, -22)
-	capeInfoBadge.BackgroundColor3 = Color3.fromRGB(13, 13, 16)
-	capeInfoBadge.BackgroundTransparency = 0.25
-	capeInfoBadge.Text = "Texture: 106173507337690  •  unequipped"
-	capeInfoBadge.TextColor3 = C.Muted
-	capeInfoBadge.TextSize = 10
-	capeInfoBadge.Font = Enum.Font.Code
-	capeInfoBadge.ZIndex = 8
-	capeInfoBadge.Parent = capePreviewCard
-
-	local capeBadgeCorner = Instance.new("UICorner")
+	capeVpCorner.Parent = _0xAF8E1b2E
+	local _0x7O01Cf_A = Instance.new(_0xD(148))
+	_0x7O01Cf_A.FieldOfView = 35
+	_0xAF8E1b2E.CurrentCamera = _0x7O01Cf_A
+	_0x7O01Cf_A.Parent = _0xAF8E1b2E
+	local _0x3l58EAA9 = Instance.new(_0xD(69))
+	_0x3l58EAA9.Size = UDim2.new(1, -16, 0, 18)
+	_0x3l58EAA9.Position = UDim2.new(0, 8, 1, -22)
+	_0x3l58EAA9.BackgroundColor3 = Color3.fromRGB(13, 13, 16)
+	_0x3l58EAA9.BackgroundTransparency = 0.25
+	_0x3l58EAA9.Text = _0xD(149)
+	_0x3l58EAA9.TextColor3 = C.Muted
+	_0x3l58EAA9.TextSize = 10
+	_0x3l58EAA9.Font = Enum.Font.Code
+	_0x3l58EAA9.ZIndex = 8
+	_0x3l58EAA9.Parent = _0xa6cE3335
+	local capeBadgeCorner = Instance.new(_0xD(75))
 	capeBadgeCorner.CornerRadius = UDim.new(0, 4)
-	capeBadgeCorner.Parent = capeInfoBadge
-
-	local function rebuildCapePreview()
-		for _, child in ipairs(capeVp:GetChildren()) do
-			if not child:IsA("Camera") then
+	capeBadgeCorner.Parent = _0x3l58EAA9
+	local function _0x7eIbb_55()
+		for _, child in ipairs(_0xAF8E1b2E:GetChildren()) do
+			if not child:IsA(_0xD(148)) then
 				child:Destroy()
 			end
 		end
-
-		local rig = buildCharacterRig(player.Character)
+		local rig = _0x9CB0Eb1_(player.Character)
 		if rig then
-			rig.Parent = capeVp
-			local torso = rig:FindFirstChild("Torso") or rig:FindFirstChild("UpperTorso") or rig:FindFirstChild("HumanoidRootPart")
+			rig.Parent = _0xAF8E1b2E
+			local torso = rig:FindFirstChild(_0xD(105)) or rig:FindFirstChild(_0xD(106)) or rig:FindFirstChild(_0xD(90))
 			if torso then
 				local backDir = (-torso.CFrame.LookVector).Unit
 				local focusPos = torso.Position + Vector3.new(0, -0.55, 0)
 				local camPos = focusPos + backDir * 7.6 + Vector3.new(0.75, 0.85, 0)
-				capeCam.CFrame = CFrame.lookAt(camPos, focusPos)
-
-				local prevPart = Instance.new("Part")
-				prevPart.Name = "PreviewCape"
+				_0x7O01Cf_A.CFrame = CFrame.lookAt(camPos, focusPos)
+				local prevPart = Instance.new(_0xD(108))
+				prevPart.Name = _0xD(150)
 				prevPart.Anchored = true
 				prevPart.CanCollide = false
 				prevPart.CastShadow = false
 				prevPart.Size = Vector3.new(1, 1, 1)
-				prevPart.Parent = capeVp
-
-				local prevMesh = Instance.new("SpecialMesh")
-				prevMesh.MeshId = capeController.meshId
-				prevMesh.TextureId = capeController.textureId
-				prevMesh.Scale = capeController.scale
+				prevPart.Parent = _0xAF8E1b2E
+				local prevMesh = Instance.new(_0xD(110))
+				prevMesh.MeshId = _0xl107ElEf.meshId
+				prevMesh.TextureId = _0xl107ElEf.textureId
+				prevMesh.Scale = _0xl107ElEf.scale
 				prevMesh.Parent = prevPart
-
 				local restDir = torso.CFrame:VectorToWorldSpace(Vector3.new(0, -1, 0.15).Unit)
 				local up = -restDir
 				local right = torso.CFrame.RightVector
 				right = (right - up * right:Dot(up)).Unit
 				local back = right:Cross(up)
-				local anchorPos = (torso.CFrame * CAPE_CFG.anchor).Position
+				local anchorPos = (torso.CFrame * _0xM._k.a).Position
 				local frame = CFrame.fromMatrix(anchorPos, right, up, back)
-				prevPart.CFrame = frame * CAPE_MESH_ROT * CAPE_MESH_OFFSET
+				prevPart.CFrame = frame * _0xM._h * _0xM._i
 			else
-				capeCam.CFrame = CFrame.lookAt(Vector3.new(0.75, 1.1, 7.6), Vector3.new(0, 0.2, 0))
+				_0x7O01Cf_A.CFrame = CFrame.lookAt(Vector3.new(0.75, 1.1, 7.6), Vector3.new(0, 0.2, 0))
 			end
 		else
-			capeCam.CFrame = CFrame.lookAt(Vector3.new(0.75, 1.1, 7.6), Vector3.new(0, 0.2, 0))
+			_0x7O01Cf_A.CFrame = CFrame.lookAt(Vector3.new(0.75, 1.1, 7.6), Vector3.new(0, 0.2, 0))
 		end
-
-		local texText = string.match(capeController.textureId, "(%d+)$") or capeController.textureId
-		capeInfoBadge.Text = "Texture: " .. texText .. "  •  " .. (capeController.equipped and "equipped" or "unequipped")
-		capeInfoBadge.TextColor3 = capeController.equipped and C.Accent or C.Muted
+		local texText = string.match(_0xl107ElEf.textureId, _0xD(151)) or _0xl107ElEf.textureId
+		_0x3l58EAA9.Text = _0xD(152) .. texText .. _0xD(153) .. (_0xl107ElEf.equipped and _0xD(140) or _0xD(154))
+		_0x3l58EAA9.TextColor3 = _0xl107ElEf.equipped and C.Accent or C.Muted
 	end
-
-	capeController.onStateChanged = rebuildCapePreview
-
-	local capeIdHolder = Instance.new("Frame")
+	_0xl107ElEf.onStateChanged = _0x7eIbb_55
+	local capeIdHolder = Instance.new(_0xD(74))
 	capeIdHolder.Size = UDim2.new(1, 0, 0, 32)
 	capeIdHolder.Position = UDim2.new(0, 0, 0, 156)
 	capeIdHolder.BackgroundColor3 = C.Surface
 	capeIdHolder.BackgroundTransparency = 0.45
 	capeIdHolder.BorderSizePixel = 0
 	capeIdHolder.ZIndex = 7
-	capeIdHolder.Parent = capePage
-
-	local cidCorner = Instance.new("UICorner")
+	capeIdHolder.Parent = _0x04E_Ib47
+	local cidCorner = Instance.new(_0xD(75))
 	cidCorner.CornerRadius = UDim.new(0, 7)
 	cidCorner.Parent = capeIdHolder
-
-	local cidStroke = Instance.new("UIStroke")
+	local cidStroke = Instance.new(_0xD(101))
 	cidStroke.Color = C.Border
 	cidStroke.Thickness = 1
 	cidStroke.Parent = capeIdHolder
-
-	local capeIdBox = Instance.new("TextBox")
-	capeIdBox.Size = UDim2.new(1, -16, 1, 0)
-	capeIdBox.Position = UDim2.new(0, 8, 0, 0)
-	capeIdBox.BackgroundTransparency = 1
-	capeIdBox.PlaceholderText = "Cape Texture ID (default: 106173507337690)"
-	capeIdBox.PlaceholderColor3 = C.Muted
-	capeIdBox.Text = "106173507337690"
-	capeIdBox.TextColor3 = C.Text
-	capeIdBox.TextSize = 12
-	capeIdBox.Font = Enum.Font.Code
-	capeIdBox.TextXAlignment = Enum.TextXAlignment.Left
-	capeIdBox.ClearTextOnFocus = false
-	capeIdBox.ZIndex = 8
-	capeIdBox.Parent = capeIdHolder
-
-	capeTabObj.searchBox = capeIdBox
-
-	capeIdBox.Focused:Connect(function()
-		anim(cidStroke, 0.14, { Color = C.Accent })
-		anim(capeIdHolder, 0.14, { BackgroundTransparency = 0.22 })
+	local _0x0bAd1d0A = Instance.new(_0xD(71))
+	_0x0bAd1d0A.Size = UDim2.new(1, -16, 1, 0)
+	_0x0bAd1d0A.Position = UDim2.new(0, 8, 0, 0)
+	_0x0bAd1d0A.BackgroundTransparency = 1
+	_0x0bAd1d0A.PlaceholderText = _0xD(155)
+	_0x0bAd1d0A.PlaceholderColor3 = C.Muted
+	_0x0bAd1d0A.Text = _0xD(156)
+	_0x0bAd1d0A.TextColor3 = C.Text
+	_0x0bAd1d0A.TextSize = 12
+	_0x0bAd1d0A.Font = Enum.Font.Code
+	_0x0bAd1d0A.TextXAlignment = Enum.TextXAlignment.Left
+	_0x0bAd1d0A.ClearTextOnFocus = false
+	_0x0bAd1d0A.ZIndex = 8
+	_0x0bAd1d0A.Parent = capeIdHolder
+	_0xEb1F0Dl5.searchBox = _0x0bAd1d0A
+	_0x0bAd1d0A.Focused:Connect(function()
+		_0x10_c8Dl4(cidStroke, 0.14, { Color = C.Accent })
+		_0x10_c8Dl4(capeIdHolder, 0.14, { BackgroundTransparency = 0.22 })
 	end)
-	capeIdBox.FocusLost:Connect(function()
-		anim(cidStroke, 0.14, { Color = C.Border })
-		anim(capeIdHolder, 0.14, { BackgroundTransparency = 0.45 })
+	_0x0bAd1d0A.FocusLost:Connect(function()
+		_0x10_c8Dl4(cidStroke, 0.14, { Color = C.Border })
+		_0x10_c8Dl4(capeIdHolder, 0.14, { BackgroundTransparency = 0.45 })
 	end)
-
-	local capeEquipBtn = makeAction(
-		capePage,
-		"Equip Cape",
+	local _0x45O128I0 = _0xedcbCF1B(
+		_0x04E_Ib47,
+		_0xD(157),
 		UDim2.new(0, 0, 0, 196),
 		UDim2.new(0.5, -4, 0, 34)
 	)
-	local capeApplyIdBtn = makeAction(
-		capePage,
-		"Set Texture",
+	local _0xaIDAIIFl = _0xedcbCF1B(
+		_0x04E_Ib47,
+		_0xD(158),
 		UDim2.new(0.5, 4, 0, 196),
 		UDim2.new(0.5, -4, 0, 34)
 	)
-
-	local function refreshCapeButtons()
-		if capeController.equipped then
-			capeEquipBtn.Text = "Unequip Cape"
-			capeEquipBtn.TextColor3 = C.Accent
-			anim(capeEquipBtn, 0.12, { BackgroundColor3 = C.RowEquipped })
+	local function _0xBC2OOb_0()
+		if _0xl107ElEf.equipped then
+			_0x45O128I0.Text = _0xD(159)
+			_0x45O128I0.TextColor3 = C.Accent
+			_0x10_c8Dl4(_0x45O128I0, 0.12, { BackgroundColor3 = C.RowEquipped })
 		else
-			capeEquipBtn.Text = "Equip Cape"
-			capeEquipBtn.TextColor3 = C.Text
-			anim(capeEquipBtn, 0.12, { BackgroundColor3 = C.Row })
+			_0x45O128I0.Text = _0xD(157)
+			_0x45O128I0.TextColor3 = C.Text
+			_0x10_c8Dl4(_0x45O128I0, 0.12, { BackgroundColor3 = C.Row })
 		end
 	end
-
-	capeEquipBtn.MouseButton1Click:Connect(function()
-		spawnRipple(capeEquipBtn, C.Accent)
-		capeController.setTextureId(capeIdBox.Text)
-		local nowEquipped = capeController.toggle()
-		refreshCapeButtons()
-		setStatus(nowEquipped and "Cape equipped" or "Cape unequipped", nowEquipped and C.Accent or C.Muted)
+	_0x45O128I0.MouseButton1Click:Connect(function()
+		local _, ok = _0xV()
+		if not ok then return end
+		_0xd4IE098d(_0x45O128I0, C.Accent)
+		_0xl107ElEf.setTextureId(_0x0bAd1d0A.Text)
+		local nowEquipped = _0xl107ElEf.toggle()
+		_0xBC2OOb_0()
+		_0x77168AA0(nowEquipped and _0xD(160) or _0xD(161), nowEquipped and C.Accent or C.Muted)
 	end)
-
-	capeApplyIdBtn.MouseButton1Click:Connect(function()
-		spawnRipple(capeApplyIdBtn, C.Accent)
-		capeController.setTextureId(capeIdBox.Text)
-		refreshCapeButtons()
-		local texText = string.match(capeController.textureId, "(%d+)$") or capeController.textureId
-		setStatus("Cape texture set to " .. texText, C.Accent)
+	_0xaIDAIIFl.MouseButton1Click:Connect(function()
+		local _, ok = _0xV()
+		if not ok then return end
+		_0xd4IE098d(_0xaIDAIIFl, C.Accent)
+		_0xl107ElEf.setTextureId(_0x0bAd1d0A.Text)
+		_0xBC2OOb_0()
+		local texText = string.match(_0xl107ElEf.textureId, _0xD(151)) or _0xl107ElEf.textureId
+		_0x77168AA0(_0xD(162) .. texText, C.Accent)
 	end)
-
 	player.CharacterAdded:Connect(function()
 		task.wait(0.25)
-		rebuildCapePreview()
+		_0x7eIbb_55()
 	end)
-
-	-- Players Tab
-	local playerFilter = makeSearch(playersPage, "Filter players...")
-	playersTabObj.searchBox = playerFilter
-	local playersList = makeScroll(playersPage, 36, 42, 5)
-	local selectedPlayer = nil
-
-	local function refreshPlayerSelectionVisuals()
-		for _, child in ipairs(playersList:GetChildren()) do
-			if child:IsA("Frame") and child:GetAttribute("UserId") then
-				local isSel = (selectedPlayer ~= nil and tostring(selectedPlayer.UserId) == tostring(child:GetAttribute("UserId")))
-				local stroke = child:FindFirstChildOfClass("UIStroke")
-				anim(child, 0.12, {
+	local _0xlI78b4F8 = _0xbF5ld003(_0x8el7cd4_, _0xD(163))
+	_0x9f0cFa11.searchBox = _0xlI78b4F8
+	local _0xD6llbD21 = _0xfEfd1Dfc(_0x8el7cd4_, 36, 42, 5)
+	local _0x04eDCe8C = nil
+	local function _0x21fCBII0()
+		for _, child in ipairs(_0xD6llbD21:GetChildren()) do
+			if child:IsA(_0xD(74)) and child:GetAttribute(_0xD(164)) then
+				local isSel = (_0x04eDCe8C ~= nil and tostring(_0x04eDCe8C.UserId) == tostring(child:GetAttribute(_0xD(164))))
+				local stroke = child:FindFirstChildOfClass(_0xD(101))
+				_0x10_c8Dl4(child, 0.12, {
 					BackgroundColor3 = isSel and C.RowEquipped or C.Row
 				})
 				if stroke then
-					anim(stroke, 0.12, {
+					_0x10_c8Dl4(stroke, 0.12, {
 						Color = isSel and C.Accent or C.Border
 					})
 				end
 			end
 		end
 	end
-
-	local function rebuildPlayers(queryStr)
-		for _, child in ipairs(playersList:GetChildren()) do
-			if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+	local function _0x121alf_E(queryStr)
+		for _, child in ipairs(_0xD6llbD21:GetChildren()) do
+			if not child:IsA(_0xD(127)) and not child:IsA(_0xD(133)) then
 				child:Destroy()
 			end
 		end
-
 		local q = string.lower(queryStr or "")
-		local list = Players:GetPlayers()
+		local list = _0xS1:GetPlayers()
 		table.sort(list, function(a, b)
 			return string.lower(a.Name) < string.lower(b.Name)
 		end)
-
 		for idx, plr in ipairs(list) do
 			if q == "" or string.find(string.lower(plr.Name), q, 1, true) or string.find(string.lower(plr.DisplayName), q, 1, true) then
-				local isSel = (selectedPlayer == plr)
-				local row = Instance.new("Frame")
+				local isSel = (_0x04eDCe8C == plr)
+				local row = Instance.new(_0xD(74))
 				row.Name = plr.Name
-				row:SetAttribute("UserId", plr.UserId)
+				row:SetAttribute(_0xD(164), plr.UserId)
 				row.Size = UDim2.new(1, 0, 0, 34)
 				row.BackgroundColor3 = isSel and C.RowEquipped or C.Row
 				row.BackgroundTransparency = 0.16
 				row.BorderSizePixel = 0
 				row.LayoutOrder = idx
 				row.ZIndex = 6
-				row.Parent = playersList
-
-				local rc = Instance.new("UICorner")
+				row.Parent = _0xD6llbD21
+				local rc = Instance.new(_0xD(75))
 				rc.CornerRadius = UDim.new(0, 6)
 				rc.Parent = row
-
-				local rs = Instance.new("UIStroke")
+				local rs = Instance.new(_0xD(101))
 				rs.Color = isSel and C.Accent or C.Border
 				rs.Thickness = 1
 				rs.Parent = row
-
-				local lbl = Instance.new("TextLabel")
+				local lbl = Instance.new(_0xD(69))
 				lbl.Size = UDim2.new(1, -16, 1, 0)
 				lbl.Position = UDim2.new(0, 10, 0, 0)
 				lbl.BackgroundTransparency = 1
-				lbl.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"
+				lbl.Text = plr.DisplayName .. _0xD(165) .. plr.Name .. ")"
 				lbl.TextColor3 = isSel and C.Accent or C.Text
 				lbl.TextSize = 11
 				lbl.Font = Enum.Font.Gotham
@@ -2119,8 +2199,7 @@ function Module.Init()
 				lbl.TextTruncate = Enum.TextTruncate.AtEnd
 				lbl.ZIndex = 7
 				lbl.Parent = row
-
-				local btn = Instance.new("TextButton")
+				local btn = Instance.new(_0xD(70))
 				btn.Size = UDim2.new(1, 0, 1, 0)
 				btn.BackgroundTransparency = 1
 				btn.Text = ""
@@ -2128,85 +2207,82 @@ function Module.Init()
 				btn.ClipsDescendants = true
 				btn.ZIndex = 9
 				btn.Parent = row
-
 				btn.MouseEnter:Connect(function()
-					if selectedPlayer ~= plr then
-						anim(row, 0.12, { BackgroundColor3 = C.RowHover })
-						anim(rs, 0.12, { Color = C.BorderLight })
+					if _0x04eDCe8C ~= plr then
+						_0x10_c8Dl4(row, 0.12, { BackgroundColor3 = C.RowHover })
+						_0x10_c8Dl4(rs, 0.12, { Color = C.BorderLight })
 					end
 				end)
 				btn.MouseLeave:Connect(function()
-					if selectedPlayer ~= plr then
-						anim(row, 0.12, { BackgroundColor3 = C.Row })
-						anim(rs, 0.12, { Color = C.Border })
+					if _0x04eDCe8C ~= plr then
+						_0x10_c8Dl4(row, 0.12, { BackgroundColor3 = C.Row })
+						_0x10_c8Dl4(rs, 0.12, { Color = C.Border })
 					end
 				end)
 				btn.MouseButton1Click:Connect(function()
-					spawnRipple(btn, C.Accent)
-					selectedPlayer = plr
-					setStatus("Selected " .. plr.Name, C.Accent)
-					rebuildPlayers(playerFilter.Text)
+					_0xd4IE098d(btn, C.Accent)
+					_0x04eDCe8C = plr
+					_0x77168AA0(_0xD(166) .. plr.Name, C.Accent)
+					_0x121alf_E(_0xlI78b4F8.Text)
 				end)
 			end
 		end
-		refreshPlayerSelectionVisuals()
-		playersTabObj.opacities = capturePageOpacities(playersPage)
+		_0x21fCBII0()
+		_0x9f0cFa11.opacities = _0x3EaBf4lB(_0x8el7cd4_)
 	end
-
-	playerFilter:GetPropertyChangedSignal("Text"):Connect(function()
-		rebuildPlayers(playerFilter.Text)
+	_0xlI78b4F8:GetPropertyChangedSignal(_0xD(97)):Connect(function()
+		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
-
-	Players.PlayerAdded:Connect(function()
-		rebuildPlayers(playerFilter.Text)
+	_0xS1.PlayerAdded:Connect(function()
+		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
-	Players.PlayerRemoving:Connect(function(plr)
-		if selectedPlayer == plr then
-			selectedPlayer = nil
+	_0xS1.PlayerRemoving:Connect(function(plr)
+		if _0x04eDCe8C == plr then
+			_0x04eDCe8C = nil
 		end
-		rebuildPlayers(playerFilter.Text)
+		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
-
-	local tpBtn = makeAction(
-		playersPage,
-		"Teleport to Player",
+	local _0xB5EBcl62 = _0xedcbCF1B(
+		_0x8el7cd4_,
+		_0xD(167),
 		UDim2.new(0, 0, 1, -34),
 		UDim2.new(0.56, -3, 0, 32)
 	)
-	local dmg1Btn = makeAction(
-		playersPage,
-		"1 Damage",
+	local _0x_8b9dbB7 = _0xedcbCF1B(
+		_0x8el7cd4_,
+		_0xD(168),
 		UDim2.new(0.56, 3, 1, -34),
 		UDim2.new(0.44, -3, 0, 32)
 	)
-
-	tpBtn.MouseButton1Click:Connect(function()
-		spawnRipple(tpBtn, C.Accent)
-		if not selectedPlayer or not selectedPlayer.Parent then
-			setStatus("Select a player first", C.Danger)
+	_0xB5EBcl62.MouseButton1Click:Connect(function()
+		local _, ok = _0xV()
+		if not ok then return end
+		_0xd4IE098d(_0xB5EBcl62, C.Accent)
+		if not _0x04eDCe8C or not _0x04eDCe8C.Parent then
+			_0x77168AA0(_0xD(169), C.Danger)
 			return
 		end
 		local myChar = player.Character
-		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		local targetChar = selectedPlayer.Character
-		local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+		local myRoot = myChar and myChar:FindFirstChild(_0xD(90))
+		local targetChar = _0x04eDCe8C.Character
+		local targetRoot = targetChar and targetChar:FindFirstChild(_0xD(90))
 		if myRoot and targetRoot then
 			myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3)
-			setStatus("Teleported to " .. selectedPlayer.Name, C.Accent)
+			_0x77168AA0(_0xD(170) .. _0x04eDCe8C.Name, C.Accent)
 		else
-			setStatus("Root part not found", C.Danger)
+			_0x77168AA0(_0xD(171), C.Danger)
 		end
 	end)
-
-	dmg1Btn.MouseButton1Click:Connect(function()
-		spawnRipple(dmg1Btn, C.Danger)
+	_0x_8b9dbB7.MouseButton1Click:Connect(function()
+		local _, ok = _0xV()
+		if not ok then return end
+		_0xd4IE098d(_0x_8b9dbB7, C.Danger)
 		local myChar = player.Character
-		local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+		local myHum = myChar and myChar:FindFirstChildOfClass(_0xD(107))
 		if not myHum or myHum.Health <= 0 then
-			setStatus("Your humanoid unavailable", C.Danger)
+			_0x77168AA0(_0xD(172), C.Danger)
 			return
 		end
-
 		local okTake = pcall(function()
 			myHum:TakeDamage(1)
 		end)
@@ -2215,43 +2291,37 @@ function Module.Init()
 				myHum.Health = math.max(0, myHum.Health - 1)
 			end)
 		end
-		setStatus("Dealt 1 damage to yourself", C.Accent)
+		_0x77168AA0(_0xD(173), C.Accent)
 	end)
-
-	-- Extra Tab
-	local extraList = makeScroll(extraPage, 0, 4, 6)
-	for idx, entry in ipairs(EXTRA_SCRIPTS) do
-		local row = Instance.new("Frame")
+	local _0x5F3bd0lI = _0xfEfd1Dfc(_0xff76Oae6, 0, 4, 6)
+	for idx, entry in ipairs(_0xc54ODDfc) do
+		local row = Instance.new(_0xD(74))
 		row.Size = UDim2.new(1, 0, 0, 50)
 		row.BackgroundColor3 = C.Row
 		row.BackgroundTransparency = 0.16
 		row.BorderSizePixel = 0
 		row.LayoutOrder = idx
 		row.ZIndex = 6
-		row.Parent = extraList
-
-		local rc = Instance.new("UICorner")
+		row.Parent = _0x5F3bd0lI
+		local rc = Instance.new(_0xD(75))
 		rc.CornerRadius = UDim.new(0, 7)
 		rc.Parent = row
-
-		local rs = Instance.new("UIStroke")
+		local rs = Instance.new(_0xD(101))
 		rs.Color = C.Border
 		rs.Thickness = 1
 		rs.Parent = row
-
-		local titleLbl = Instance.new("TextLabel")
+		local titleLbl = Instance.new(_0xD(69))
 		titleLbl.Size = UDim2.new(1, -90, 0, 20)
 		titleLbl.Position = UDim2.new(0, 10, 0, 6)
 		titleLbl.BackgroundTransparency = 1
-		titleLbl.Text = entry.name .. "  [" .. entry.tag .. "]"
+		titleLbl.Text = entry.name .. _0xD(174) .. entry.tag .. "]"
 		titleLbl.TextColor3 = C.Text
 		titleLbl.TextSize = 12
 		titleLbl.Font = Enum.Font.GothamMedium
 		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 		titleLbl.ZIndex = 7
 		titleLbl.Parent = row
-
-		local noteLbl = Instance.new("TextLabel")
+		local noteLbl = Instance.new(_0xD(69))
 		noteLbl.Size = UDim2.new(1, -90, 0, 16)
 		noteLbl.Position = UDim2.new(0, 10, 0, 26)
 		noteLbl.BackgroundTransparency = 1
@@ -2263,20 +2333,18 @@ function Module.Init()
 		noteLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		noteLbl.ZIndex = 7
 		noteLbl.Parent = row
-
-		local runLbl = Instance.new("TextLabel")
+		local runLbl = Instance.new(_0xD(69))
 		runLbl.Size = UDim2.new(0, 68, 1, 0)
 		runLbl.Position = UDim2.new(1, -76, 0, 0)
 		runLbl.BackgroundTransparency = 1
-		runLbl.Text = "execute"
+		runLbl.Text = _0xD(175)
 		runLbl.TextColor3 = C.Accent
 		runLbl.TextSize = 11
 		runLbl.Font = Enum.Font.Code
 		runLbl.TextXAlignment = Enum.TextXAlignment.Right
 		runLbl.ZIndex = 7
 		runLbl.Parent = row
-
-		local btn = Instance.new("TextButton")
+		local btn = Instance.new(_0xD(70))
 		btn.Size = UDim2.new(1, 0, 1, 0)
 		btn.BackgroundTransparency = 1
 		btn.Text = ""
@@ -2284,52 +2352,45 @@ function Module.Init()
 		btn.ClipsDescendants = true
 		btn.ZIndex = 9
 		btn.Parent = row
-
 		btn.MouseEnter:Connect(function()
-			anim(row, 0.12, { BackgroundColor3 = C.RowHover })
-			anim(rs, 0.12, { Color = C.BorderLight })
+			_0x10_c8Dl4(row, 0.12, { BackgroundColor3 = C.RowHover })
+			_0x10_c8Dl4(rs, 0.12, { Color = C.BorderLight })
 		end)
 		btn.MouseLeave:Connect(function()
-			anim(row, 0.12, { BackgroundColor3 = C.Row })
-			anim(rs, 0.12, { Color = C.Border })
+			_0x10_c8Dl4(row, 0.12, { BackgroundColor3 = C.Row })
+			_0x10_c8Dl4(rs, 0.12, { Color = C.Border })
 		end)
 		btn.MouseButton1Click:Connect(function()
-			spawnRipple(btn, C.Accent)
-			fetchAndRunRemote(entry, setStatus)
+			_0xd4IE098d(btn, C.Accent)
+			_0x9AD19Ice(entry, _0x77168AA0)
 		end)
 	end
-
-	-- System Tab
-	local sysList = makeScroll(systemPage, 0, 4, 6)
-	local executorName = (identifyexecutor and identifyexecutor()) or (getexecutorname and getexecutorname()) or "Unknown"
-	local sysItems = {
-		{ label = "UserId", value = tostring(player.UserId) },
-		{ label = "AccountAge", value = tostring(player.AccountAge) .. " days" },
-		{ label = "PlaceId", value = tostring(game.PlaceId) },
-		{ label = "JobId", value = tostring(game.JobId) },
-		{ label = "Executor", value = tostring(executorName) }
+	local _0x01ffOa0D = _0xfEfd1Dfc(_0xB1875379, 0, 4, 6)
+	local _0x378fb5B1 = (identifyexecutor and identifyexecutor()) or (getexecutorname and getexecutorname()) or _0xD(34)
+	local _0xDl6Eb_E4 = {
+		{ label = _0xD(164), value = tostring(player.UserId) },
+		{ label = _0xD(176), value = tostring(player.AccountAge) .. _0xD(177) },
+		{ label = _0xD(45), value = tostring(_G_S.PlaceId) },
+		{ label = _0xD(178), value = tostring(_G_S.JobId) },
+		{ label = _0xD(179), value = tostring(_0x378fb5B1) }
 	}
-
-	for idx, info in ipairs(sysItems) do
-		local row = Instance.new("Frame")
+	for idx, info in ipairs(_0xDl6Eb_E4) do
+		local row = Instance.new(_0xD(74))
 		row.Size = UDim2.new(1, 0, 0, 36)
 		row.BackgroundColor3 = C.Row
 		row.BackgroundTransparency = 0.16
 		row.BorderSizePixel = 0
 		row.LayoutOrder = idx
 		row.ZIndex = 6
-		row.Parent = sysList
-
-		local rc = Instance.new("UICorner")
+		row.Parent = _0x01ffOa0D
+		local rc = Instance.new(_0xD(75))
 		rc.CornerRadius = UDim.new(0, 7)
 		rc.Parent = row
-
-		local rs = Instance.new("UIStroke")
+		local rs = Instance.new(_0xD(101))
 		rs.Color = C.Border
 		rs.Thickness = 1
 		rs.Parent = row
-
-		local kLbl = Instance.new("TextLabel")
+		local kLbl = Instance.new(_0xD(69))
 		kLbl.Size = UDim2.new(0, 90, 1, 0)
 		kLbl.Position = UDim2.new(0, 10, 0, 0)
 		kLbl.BackgroundTransparency = 1
@@ -2340,8 +2401,7 @@ function Module.Init()
 		kLbl.TextXAlignment = Enum.TextXAlignment.Left
 		kLbl.ZIndex = 7
 		kLbl.Parent = row
-
-		local vLbl = Instance.new("TextLabel")
+		local vLbl = Instance.new(_0xD(69))
 		vLbl.Size = UDim2.new(1, -110, 1, 0)
 		vLbl.Position = UDim2.new(0, 100, 0, 0)
 		vLbl.BackgroundTransparency = 1
@@ -2353,8 +2413,7 @@ function Module.Init()
 		vLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		vLbl.ZIndex = 7
 		vLbl.Parent = row
-
-		local btn = Instance.new("TextButton")
+		local btn = Instance.new(_0xD(70))
 		btn.Size = UDim2.new(1, 0, 1, 0)
 		btn.BackgroundTransparency = 1
 		btn.Text = ""
@@ -2362,31 +2421,27 @@ function Module.Init()
 		btn.ClipsDescendants = true
 		btn.ZIndex = 9
 		btn.Parent = row
-
 		btn.MouseEnter:Connect(function()
-			anim(row, 0.12, { BackgroundColor3 = C.RowHover })
-			anim(rs, 0.12, { Color = C.BorderLight })
+			_0x10_c8Dl4(row, 0.12, { BackgroundColor3 = C.RowHover })
+			_0x10_c8Dl4(rs, 0.12, { Color = C.BorderLight })
 		end)
 		btn.MouseLeave:Connect(function()
-			anim(row, 0.12, { BackgroundColor3 = C.Row })
-			anim(rs, 0.12, { Color = C.Border })
+			_0x10_c8Dl4(row, 0.12, { BackgroundColor3 = C.Row })
+			_0x10_c8Dl4(rs, 0.12, { Color = C.Border })
 		end)
 		btn.MouseButton1Click:Connect(function()
-			spawnRipple(btn, C.Accent)
+			_0xd4IE098d(btn, C.Accent)
 			if setclipboard then
 				setclipboard(info.value)
-				setStatus("Copied " .. info.label, C.Accent)
+				_0x77168AA0(_0xD(180) .. info.label, C.Accent)
 			else
-				setStatus("Clipboard unavailable", C.Danger)
+				_0x77168AA0(_0xD(181), C.Danger)
 			end
 		end)
 	end
-
-	-- Dragging
 	local dragging = false
 	local dragStart = Vector2.zero
 	local startPos = UDim2.zero
-
 	header.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			dragging = true
@@ -2394,8 +2449,7 @@ function Module.Init()
 			startPos = window.Position
 		end
 	end)
-
-	UserInputService.InputChanged:Connect(function(input)
+	_0xS3.InputChanged:Connect(function(input)
 		if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
 			local delta = input.Position - dragStart
 			window.Position = UDim2.new(
@@ -2406,69 +2460,69 @@ function Module.Init()
 			)
 		end
 	end)
-
-	UserInputService.InputEnded:Connect(function(input)
+	_0xS3.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			dragging = false
 		end
 	end)
-
-	-- Collapse & Close
 	local collapsed = false
-	collapseBtn.MouseButton1Click:Connect(function()
-		spawnRipple(collapseBtn, C.Accent)
+	_0x779l749c.MouseButton1Click:Connect(function()
+		_0xd4IE098d(_0x779l749c, C.Accent)
 		collapsed = not collapsed
-		collapseBtn.Text = collapsed and "+" or "-"
-		anim(window, 0.2, {
-			Size = UDim2.new(0, FULL_W, 0, collapsed and HEADER_H or FULL_H)
+		_0x779l749c.Text = collapsed and "+" or "-"
+		_0x10_c8Dl4(window, 0.2, {
+			Size = UDim2.new(0, _0xD2aF29ac, 0, collapsed and _0xFO4l0d_a or _0xaF75616a)
 		})
 	end)
-
-	closeBtn.MouseButton1Click:Connect(function()
-		spawnRipple(closeBtn, C.Danger)
-		capeController.destroy()
-		anim(window, 0.16, {
+	_0xl0D_BFef.MouseButton1Click:Connect(function()
+		_0xd4IE098d(_0xl0D_BFef, C.Danger)
+		_0xR()
+		_0xl107ElEf.destroy()
+		_0x10_c8Dl4(window, 0.16, {
 			Position = UDim2.new(window.Position.X.Scale, window.Position.X.Offset, window.Position.Y.Scale, window.Position.Y.Offset + 12),
 			BackgroundTransparency = 1
 		})
 		task.delay(0.18, function()
-			screenGui:Destroy()
+			_0x34fFFEIO:Destroy()
 		end)
 	end)
-
-	-- Hotkeys: RightShift = toggle GUI, F = focus search
-	UserInputService.InputBegan:Connect(function(input, processed)
+	_0xS3.InputBegan:Connect(function(input, processed)
 		if processed then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.RightShift then
-			if screenGui.Parent then
+			local _, ok = _0xV()
+			if _0x34fFFEIO.Parent and ok then
 				window.Visible = not window.Visible
 			end
 		elseif input.KeyCode == Enum.KeyCode.F then
-			if window.Visible and not collapsed and currentTab and currentTab.searchBox then
-				currentTab.searchBox:CaptureFocus()
+			if window.Visible and not collapsed and _0x1d22ed7l and _0x1d22ed7l.searchBox then
+				_0x1d22ed7l.searchBox:CaptureFocus()
 			end
 		end
 	end)
-
-	rebuildTitles("")
-	rebuildPlayers("")
-	rebuildCapePreview()
-	refreshCapeButtons()
-
+	_0x8eb41_7a("")
+	_0x121alf_E("")
+	_0x7eIbb_55()
+	_0xBC2OOb_0()
 	for _, t in ipairs(tabs) do
-		t.opacities = capturePageOpacities(t.page)
+		t.opacities = _0x3EaBf4lB(t.page)
 	end
-	openTitlesTab(true)
-
-	playIntro(screenGui, C, function()
+	_0xa7B5FE20(true)
+	_0x0CFA85O9(_0x34fFFEIO, C, function()
+		local _, ok = _0xV()
+		if not ok then return end
 		window.Visible = true
-		window.Position = UDim2.new(0.5, -FULL_W / 2, 0.5, -FULL_H / 2 + 10)
-		anim(window, 0.22, {
-			Position = UDim2.new(0.5, -FULL_W / 2, 0.5, -FULL_H / 2)
+		window.Position = UDim2.new(0.5, -_0xD2aF29ac / 2, 0.5, -_0xaF75616a / 2 + 10)
+		_0x10_c8Dl4(window, 0.22, {
+			Position = UDim2.new(0.5, -_0xD2aF29ac / 2, 0.5, -_0xaF75616a / 2)
 		})
 	end)
 end
-
-Module.Init()
+local _0xa1aBCcaa = {}
+function _0xa1aBCcaa._0xAC00lC05()
+	_0xBoot(function(m)
+		_0xLaunchUI(m)
+	end)
+end
+_0xa1aBCcaa._0xAC00lC05()
