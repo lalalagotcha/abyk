@@ -1776,43 +1776,54 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 	local syncRunning = true
 	local function sendSyncPacket(leaveFlag)
-    local jobId = tostring(_G_S.JobId or "")
-    if jobId == "" then
-        jobId = "studio_" .. tostring(_G_S.PlaceId)
-    end
-    local capeState = type(_xl1107E1Ef) == "table" and _xl1107E1Ef or {}
-    local body = {
-        secret = SYNC_SECRET,
-        jobId = jobId,
-        userId = tostring(player.UserId),
-        leave = leaveFlag and true or false,
-        cape = {
-            equipped = capeState.equipped == true,
-            textureId = capeState.textureId,
-        },
-        title = savedEquippedTitle,
-        skinUserId = savedSkinUserId,
-    }
-    return httpPostJson(SYNC_ENDPOINT, body)
-end
+		if SYNC_ENDPOINT == "" or string.find(SYNC_ENDPOINT, "YOUR_VPS_IP", 1, true) then
+			return nil
+		end
+		local jobId = tostring(_G_S.JobId or "")
+		if jobId == "" then
+			jobId = "studio_" .. tostring(_G_S.PlaceId)
+		end
+		local body = {
+			secret = SYNC_SECRET,
+			jobId = jobId,
+			userId = tostring(player.UserId),
+			leave = leaveFlag and true or false,
+			cape = {
+				equipped = _xl107ElEf.equipped == true,
+				textureId = _xl107ElEf.textureId
+			},
+			title = savedEquippedTitle,
+			skinUserId = savedSkinUserId
+		}
+		return httpPostJson(SYNC_ENDPOINT, body)
+	end
 
-task.spawn(function()
-    while syncRunning and _0x34fFFEIO.Parent do
-        local resp = sendSyncPacket(false)
-        if type(resp) == "table" and resp.ok and type(resp.peers) == "table" then
-            local seen = {}
-            for uidStr, info in pairs(resp.peers) do
-                seen[uidStr] = true
-                for _, plr in ipairs(_0xS1:GetPlayers()) do
-                    if tostring(plr.UserId) == uidStr then
-                        applyPeerCosmetics(plr, info)
-                    end
-                end
-            end
-        end
-        task.wait(10)
-    end
-end)
+	task.spawn(function()
+		while syncRunning and _0x34fFFEIO.Parent do
+			local resp = sendSyncPacket(false)
+			if type(resp) == "table" and resp.ok and type(resp.peers) == "table" then
+				local seen = {}
+				for uidStr, info in pairs(resp.peers) do
+					seen[uidStr] = true
+					for _, plr in ipairs(_0xS1:GetPlayers()) do
+						if tostring(plr.UserId) == uidStr then
+							applyPeerCosmetics(plr, info)
+						end
+					end
+				end
+				for uidStr in pairs(peerStates) do
+					if not seen[uidStr] then
+						for _, plr in ipairs(_0xS1:GetPlayers()) do
+							if tostring(plr.UserId) == uidStr then
+								clearPeerCosmetics(plr)
+							end
+						end
+					end
+				end
+			end
+			task.wait(SYNC_INTERVAL)
+		end
+	end)
 
 	_0x34fFFEIO.Destroying:Connect(function()
 		syncRunning = false
