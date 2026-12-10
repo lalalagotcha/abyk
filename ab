@@ -7,6 +7,9 @@ local _0xS5 = _G_S:GetService("TweenService")
 local _0xS6 = _G_S:GetService("RunService")
 local _0xS7 = _G_S:GetService("GuiService")
 
+local SYNC_URL = "http://n1.coreclood.fun:25603/sync"
+local SYNC_SECRET = "aXZFXLKCJNKZFGXKLJDAFJGKLakljjkfglhjksamnasdfjasdfias"
+
 local CUSTOM_CAPES = {}
 local function AddCape(name, textureId)
 	table.insert(CUSTOM_CAPES, {
@@ -4980,6 +4983,297 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			end
 		end
 	end)
+	task.spawn(function()
+		local httpRequest = (syn and syn.request) or (http and http.request) or http_request or request
+		if type(httpRequest) ~= "function" then
+			warn("[Sync] HTTP request function is unavailable")
+			return
+		end
+		if type(SYNC_URL) ~= "string" or SYNC_URL == "" or string.find(SYNC_URL, "YOUR_SERVER", 1, true) then
+			warn("[Sync] SYNC_URL is not configured")
+			return
+		end
+
+		local jobId = tostring(_G_S.JobId)
+		if jobId == "" then
+			jobId = "place-" .. tostring(_G_S.PlaceId)
+		end
+		local SYNC_INTERVAL = 1.5
+		local tracked = {}
+		local boundLabels = setmetatable({}, { __mode = "k" })
+
+		local function cleanCape(v)
+			if type(v) ~= "string" then return nil end
+			local digits = string.match(v, "%d+")
+			if not digits or #digits > 20 then return nil end
+			return "rbxassetid://" .. digits
+		end
+
+		local function cleanTitle(v)
+			if type(v) ~= "string" or v == "" or #v > 64 then return nil end
+			return v
+		end
+
+		local function cleanSkin(v)
+			local n = tonumber(v)
+			if n and n > 0 and math.floor(n) == n then return n end
+			return nil
+		end
+
+		local function readOwnState()
+			local capeTex = nil
+			if _0xl107ElEf and _0xl107ElEf.equipped then
+				capeTex = cleanCape(_0xl107ElEf.textureId)
+			end
+			return {
+				cape = capeTex,
+				title = savedEquippedTitle,
+				skin = savedSkinUserId,
+				hide = (hideHeadNick == true),
+			}
+		end
+
+		local function postState(state)
+			local body = {
+				secret = SYNC_SECRET,
+				jobId = jobId,
+				userId = tostring(player.UserId),
+				cape = state.cape,
+				title = state.title,
+				skinUserId = state.skin,
+				hideNick = state.hide,
+			}
+			if not (state.cape or state.title or state.skin or state.hide) then
+				body.leave = true
+			end
+			local okEnc, payload = pcall(function()
+				return _0xS4:JSONEncode(body)
+			end)
+			if not okEnc then return nil, "encode" end
+			local okReq, res = pcall(httpRequest, {
+				Url = SYNC_URL,
+				Method = "POST",
+				Headers = { ["Content-Type"] = "application/json" },
+				Body = payload,
+			})
+			if not okReq or type(res) ~= "table" then return nil, "request" end
+			if res.StatusCode ~= 200 then return nil, "status " .. tostring(res.StatusCode) end
+			local okDec, decoded = pcall(function()
+				return _0xS4:JSONDecode(res.Body)
+			end)
+			if not okDec or type(decoded) ~= "table" or type(decoded.peers) ~= "table" then
+				return nil, "decode"
+			end
+			return decoded.peers
+		end
+
+		local function getHead(char)
+			return char and char:FindFirstChild("Head")
+		end
+
+		local function findNickLabel(char)
+			local head = getHead(char)
+			local gui = head and head:FindFirstChild("Display")
+			local frame = gui and gui:FindFirstChild("Frame")
+			local lbl = frame and frame:FindFirstChild("TextLabel")
+			if lbl and lbl:IsA("TextLabel") then
+				return lbl
+			end
+			return nil
+		end
+
+		local function enforceNick(p, char)
+			local lbl = findNickLabel(char)
+			if not lbl then return end
+			if not boundLabels[lbl] then
+				boundLabels[lbl] = true
+				lbl:GetPropertyChangedSignal("Visible"):Connect(function()
+					if p.desired.hide and lbl.Visible then
+						lbl.Visible = false
+					end
+				end)
+			end
+			lbl.Visible = not p.desired.hide
+		end
+
+		local function clearTitles(char)
+			local head = getHead(char)
+			if not head then return end
+			for _, child in ipairs(head:GetChildren()) do
+				if child:IsA("BillboardGui") and child:GetAttribute(_0xfclA1E0_) then
+					child:Destroy()
+				end
+			end
+		end
+
+		local function waitAppearance(plr, char, timeout)
+			local done = false
+			local conn = plr.CharacterAppearanceLoaded:Connect(function(c)
+				if c == char then done = true end
+			end)
+			local t0 = os.clock()
+			while not done and os.clock() - t0 < timeout and plr.Character == char do
+				task.wait(0.1)
+			end
+			conn:Disconnect()
+		end
+
+		local function applyPeer(p)
+			local plr = p.player
+			if not plr or not plr.Parent then return end
+			local char = plr.Character
+			local d, a = p.desired, p.applied
+
+			if d.cape then
+				if not p.capeCtl then
+					p.capeCtl = _0x_61a4l2b(plr)
+				end
+				if a.cape ~= d.cape then
+					p.capeCtl.setTextureId(d.cape)
+					a.cape = d.cape
+				end
+				if not p.capeCtl.equipped then
+					p.capeCtl.setEquipped(true)
+				end
+			elseif p.capeCtl and (p.capeCtl.equipped or a.cape) then
+				p.capeCtl.setEquipped(false)
+				a.cape = nil
+			end
+
+			if not char or not char.Parent then return end
+
+			if d.title then
+				if a.title ~= d.title or a.titleChar ~= char then
+					a.title = d.title
+					a.titleChar = char
+					local wanted = d.title
+					task.spawn(function()
+						pcall(equipTitleOnHead, char, wanted)
+					end)
+				end
+			elseif a.title then
+				a.title = nil
+				a.titleChar = nil
+				clearTitles(char)
+			end
+
+			if d.hide then
+				enforceNick(p, char)
+				a.hide = true
+			elseif a.hide then
+				a.hide = false
+				enforceNick(p, char)
+			end
+
+			if (d.skin or a.skin) and (a.skin ~= d.skin or a.skinChar ~= char) and not p.skinBusy then
+				local target = d.skin or plr.UserId
+				local firstSight = (p.seenChar ~= char)
+				p.seenChar = char
+				p.skinBusy = true
+				a.skin = d.skin
+				a.skinChar = d.skin and char or nil
+				task.spawn(function()
+					if firstSight then
+						waitAppearance(plr, char, 2)
+					end
+					if plr.Character == char and char.Parent then
+						pcall(applySkinFromUserId, char, target)
+					end
+					p.skinBusy = false
+				end)
+			else
+				p.seenChar = char
+			end
+		end
+
+		local function revertPeer(p)
+			p.desired = { hide = false }
+			pcall(applyPeer, p)
+			if p.capeCtl then
+				pcall(function()
+					p.capeCtl.destroy()
+				end)
+				p.capeCtl = nil
+			end
+		end
+
+		local function processPeers(peers)
+			local seen = {}
+			for uidStr, info in pairs(peers) do
+				if type(info) == "table" then
+					local uidNum = tonumber(uidStr)
+					local plr = uidNum and _0xS1:GetPlayerByUserId(uidNum)
+					if plr and plr ~= player then
+						seen[uidStr] = true
+						local p = tracked[uidStr]
+						if not p then
+							p = { player = plr, userId = uidNum, desired = {}, applied = {} }
+							tracked[uidStr] = p
+						end
+						p.player = plr
+						p.desired = {
+							cape = cleanCape(info.cape),
+							title = cleanTitle(info.title),
+							skin = cleanSkin(info.skinUserId),
+							hide = (info.hideNick == true),
+						}
+						pcall(applyPeer, p)
+					end
+				end
+			end
+			for uidStr, p in pairs(tracked) do
+				if not seen[uidStr] then
+					tracked[uidStr] = nil
+					revertPeer(p)
+				end
+			end
+		end
+
+		_0xS1.PlayerRemoving:Connect(function(plr)
+			local key = tostring(plr.UserId)
+			local p = tracked[key]
+			if p then
+				tracked[key] = nil
+				if p.capeCtl then
+					pcall(function()
+						p.capeCtl.destroy()
+					end)
+					p.capeCtl = nil
+				end
+			end
+		end)
+
+		local failures = 0
+		local warned = false
+		while true do
+			local _, okLicense = _0xV()
+			if not okLicense then
+				for key, p in pairs(tracked) do
+					tracked[key] = nil
+					revertPeer(p)
+				end
+				break
+			end
+			local peers, err = postState(readOwnState())
+			if peers then
+				failures = 0
+				processPeers(peers)
+			else
+				failures = failures + 1
+				if failures == 3 and not warned then
+					warned = true
+					warn("[Sync] server unreachable: " .. tostring(err))
+					pcall(_0x77168AA0, "Sync server unreachable", C.Danger)
+				end
+			end
+			if failures > 0 then
+				task.wait(math.min(2 + failures, 10))
+			else
+				task.wait(SYNC_INTERVAL)
+			end
+		end
+	end)
+
 	_0xa7B5FE20(true)
 	_0x8eb41_7a("")
 	_0x7eIbb_55()
