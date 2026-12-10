@@ -3077,9 +3077,13 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			return false, "Humanoid missing"
 		end
 
-		-- ApplyDescription с клиента не работает, поэтому собираем локальную модель и переносим с неё внешность
+		-- ApplyDescription с клиента не работает, поэтому берём аксессуары с локальной модели
 		local ok, model = pcall(function()
 			local desc = _0xS1:GetHumanoidDescriptionFromUserId(targetUid)
+			-- стандартное кубическое тело, чтобы аксессуары не подгонялись под чужие пропорции
+			desc.Head, desc.Torso, desc.LeftArm, desc.RightArm, desc.LeftLeg, desc.RightLeg = 0, 0, 0, 0, 0, 0
+			desc.HeightScale, desc.WidthScale, desc.DepthScale, desc.HeadScale = 1, 1, 1, 1
+			desc.BodyTypeScale, desc.ProportionScale = 0, 0
 			return _0xS1:CreateHumanoidModelFromDescription(desc, hum.RigType)
 		end)
 		if not ok or not model then
@@ -3087,47 +3091,13 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			return false, "Failed to load avatar"
 		end
 
-		local classes = { Accessory = true, Shirt = true, Pants = true, ShirtGraphic = true, BodyColors = true, CharacterMesh = true }
+		-- тело не трогаем, меняем только аксессуары
+		local classes = { Accessory = true }
 		for _, obj in ipairs(char:GetChildren()) do
 			if classes[obj.ClassName] then obj:Destroy() end
 		end
 
-		-- тело и голова
-		for _, src in ipairs(model:GetChildren()) do
-			local part = src:IsA("BasePart") and src.Name ~= "HumanoidRootPart" and char:FindFirstChild(src.Name)
-			if part then
-				local okPart, err = pcall(function()
-					if part:IsA("MeshPart") and src:IsA("MeshPart") then
-						part:ApplyMesh(src)
-						part.TextureID = src.TextureID
-						part.Size = src.Size
-					end
-					part.Color = src.Color
-					for _, c in ipairs(part:GetChildren()) do
-						if c:IsA("SpecialMesh") or c:IsA("SurfaceAppearance") or c:IsA("WrapTarget") or c:IsA("FaceControls") or (c:IsA("Decal") and src.Name == "Head") then
-							c:Destroy()
-						end
-					end
-					for _, c in ipairs(src:GetChildren()) do
-						if c:IsA("SpecialMesh") or c:IsA("SurfaceAppearance") or c:IsA("WrapTarget") or c:IsA("FaceControls") or c:IsA("Decal") then
-							c:Clone().Parent = part
-						elseif c:IsA("Attachment") then
-							local a = part:FindFirstChild(c.Name)
-							if a then a.CFrame = c.CFrame end
-						elseif c:IsA("Motor6D") then
-							local m = part:FindFirstChild(c.Name)
-							if m then m.C0, m.C1 = c.C0, c.C1 end
-						end
-					end
-				end)
-				if not okPart then warn("[Skin]", src.Name, err) end
-			end
-		end
-		if hum.RigType == Enum.HumanoidRigType.R15 then
-			hum.HipHeight = model:FindFirstChildOfClass("Humanoid").HipHeight
-		end
-
-		-- одежда, цвета, аксессуары
+		-- аксессуары
 		for _, obj in ipairs(model:GetChildren()) do
 			if obj:IsA("Accessory") then
 				local handle = obj:FindFirstChild("Handle")
