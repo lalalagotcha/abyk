@@ -2035,6 +2035,13 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	local savedEquippedTitle = nil
 	local hideHeadNick = false
 	local applyThemeAndStyle = nil
+	local hideNickBtn = nil
+	local function refreshHideNickButton()
+		if not hideNickBtn then return end
+		hideNickBtn.Text = hideHeadNick and "Hide Head Nick: ON" or "Hide Head Nick: OFF"
+		hideNickBtn.TextColor3 = hideHeadNick and C.Accent or C.Text
+		hideNickBtn.BackgroundColor3 = hideHeadNick and C.RowEquipped or C.Row
+	end
 
 	local function applyNickVisibility(char)
 		if not char then return end
@@ -2928,13 +2935,13 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x10_c8Dl4(avInputStroke, 0.14, { Color = C.Border })
 	end)
 
-	local applyAvatarBtn = _xedcbCF1B(
+	local applyAvatarBtn = _0xedcbCF1B(
 		avatarView,
 		"Copy Skin",
 		UDim2.new(0, 0, 0, 40),
 		UDim2.new(0.62, -4, 0, 32)
 	)
-	local useSelectedSkinBtn = _xedcbCF1B(
+	local useSelectedSkinBtn = _0xedcbCF1B(
 		avatarView,
 		"From Selected",
 		UDim2.new(0.62, 4, 0, 40),
@@ -3289,17 +3296,12 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 		_0x77168AA0(_0xD(173), C.Accent)
 	end)
-	local hideNickBtn = _0xedcbCF1B(
+	hideNickBtn = _0xedcbCF1B(
 		configsView,
 		"Hide Head Nick: OFF",
 		UDim2.new(0, 0, 1, -72),
 		UDim2.new(1, 0, 0, 32)
 	)
-	local function refreshHideNickButton()
-		hideNickBtn.Text = hideHeadNick and "Hide Head Nick: ON" or "Hide Head Nick: OFF"
-		hideNickBtn.TextColor3 = hideHeadNick and C.Accent or C.Text
-		hideNickBtn.BackgroundColor3 = hideHeadNick and C.RowEquipped or C.Row
-	end
 	hideNickBtn.MouseButton1Click:Connect(function()
 		local _, ok = _0xV()
 		if not ok then return end
@@ -4142,67 +4144,82 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0xd4IE098d(resetBgColorBtn, C.Accent)
 		uiState.customBgColor = nil
 		wheelCursor.Position = UDim2.new(0.5, 0, 0.5, 0)
-		colorHexLbl.Text = "Default Theme Bg"
 		applyThemeAndStyle()
+		colorHexLbl.Text = "Default Theme Bg"
 		_0x77168AA0("Background color reset", C.Accent)
 	end)
-
+	bgOpacitySliderLbl.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			local steps = { 0.85, 0.65, 0.45, 0.25, 0.05 }
+			local curIdx = 2
+			for i, v in ipairs(steps) do
+				if math.abs(uiState.bgImageTransp - v) < 0.06 then
+					curIdx = i
+					break
+				end
+			end
+			local nextIdx = (curIdx % #steps) + 1
+			uiState.bgImageTransp = steps[nextIdx]
+			customBgImage.ImageTransparency = uiState.bgImageTransp
+			local pct = math.floor((1 - uiState.bgImageTransp) * 100 + 0.5)
+			bgOpacitySliderLbl.Text = "Image Opacity: " .. tostring(pct) .. "%"
+			_0x77168AA0("Background image opacity: " .. tostring(pct) .. "%", C.Accent)
+		end
+	end)
 	applyBgImgBtn.MouseButton1Click:Connect(function()
 		_0xd4IE098d(applyBgImgBtn, C.Accent)
 		local rawId = tostring(bgImgBox.Text or ""):gsub("%s+", "")
 		if rawId == "" then
-			customBgImage.Image = ""
-			customBgImage.Visible = false
-			uiState.bgImageId = ""
-			_0x77168AA0("Background image cleared", C.Muted)
+			_0x77168AA0("Enter an image ID first", C.Danger)
 			return
 		end
-		local normalized = _0xN(rawId, rawId)
+		local normalized = _0xN(rawId, "rbxassetid://" .. rawId)
 		uiState.bgImageId = normalized
 		customBgImage.Image = normalized
 		customBgImage.ImageTransparency = uiState.bgImageTransp
 		customBgImage.Visible = true
-		_0x77168AA0("Background image applied", C.Accent)
+		_0x77168AA0("Background image set", C.Accent)
 	end)
-
 	clearBgImgBtn.MouseButton1Click:Connect(function()
 		_0xd4IE098d(clearBgImgBtn, C.Accent)
-		bgImgBox.Text = ""
 		uiState.bgImageId = ""
+		bgImgBox.Text = ""
 		customBgImage.Image = ""
 		customBgImage.Visible = false
 		_0x77168AA0("Background image cleared", C.Muted)
 	end)
 
-	bgOpacitySliderLbl.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			uiState.bgImageTransp = (uiState.bgImageTransp <= 0.35) and 0.65 or ((uiState.bgImageTransp <= 0.65) and 0.85 or 0.25)
-			customBgImage.ImageTransparency = uiState.bgImageTransp
-			local opPct = math.floor((1 - uiState.bgImageTransp) * 100 + 0.5)
-			bgOpacitySliderLbl.Text = "Image Opacity: " .. tostring(opPct) .. "%"
-		end
-	end)
-
+	local settingsOpen = false
 	local function setSettingsOpen(open)
-		if open then
+		settingsOpen = (open == true)
+		if settingsOpen then
 			settingsOverlay.Visible = true
 			settingsPanel.Position = UDim2.new(0.5, 0, 0.5, 10)
-			_0x10_c8Dl4(settingsOverlay, 0.14, { BackgroundTransparency = 0.45 })
-			_0x10_c8Dl4(settingsPanel, 0.16, { Position = UDim2.new(0.5, 0, 0.5, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			settingsPanel.BackgroundTransparency = 0
+			_0x10_c8Dl4(settingsOverlay, 0.16, { BackgroundTransparency = 0.45 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			_0x10_c8Dl4(settingsPanel, 0.2, { Position = UDim2.new(0.5, 0, 0.5, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 		else
-			local t1 = _0x10_c8Dl4(settingsOverlay, 0.12, { BackgroundTransparency = 1 })
-			_0x10_c8Dl4(settingsPanel, 0.12, { Position = UDim2.new(0.5, 0, 0.5, 8) })
-			t1.Completed:Connect(function()
-				if settingsOverlay.BackgroundTransparency >= 0.95 then
+			_0x10_c8Dl4(settingsOverlay, 0.14, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			local t = _0x10_c8Dl4(settingsPanel, 0.14, { Position = UDim2.new(0.5, 0, 0.5, 8) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			t.Completed:Connect(function()
+				if not settingsOpen then
 					settingsOverlay.Visible = false
 				end
 			end)
 		end
 	end
 
+	_0x6AcECD3d.MouseEnter:Connect(function()
+		_0x10_c8Dl4(_0x6AcECD3d, 0.12, { BackgroundColor3 = C.RowHover })
+		_0x10_c8Dl4(ucStroke, 0.12, { Color = C.BorderLight })
+	end)
+	_0x6AcECD3d.MouseLeave:Connect(function()
+		_0x10_c8Dl4(_0x6AcECD3d, 0.12, { BackgroundColor3 = C.Surface })
+		_0x10_c8Dl4(ucStroke, 0.12, { Color = C.Border })
+	end)
 	_0x6AcECD3d.MouseButton1Click:Connect(function()
 		_0xd4IE098d(_0x6AcECD3d, C.Accent)
-		setSettingsOpen(not settingsOverlay.Visible)
+		setSettingsOpen(not settingsOpen)
 	end)
 	spClose.MouseButton1Click:Connect(function()
 		_0xd4IE098d(spClose, C.Danger)
@@ -4212,12 +4229,151 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		setSettingsOpen(false)
 	end)
 
+	local _0x94D_be9d = false
+	local _0x37fFEa_f = false
+	local _0x63F_l0e9 = UDim2.new(0, _0xD2aF29ac, 0, _0xaF75616a)
+	local _0x61994F52 = UDim2.new(0, _0xD2aF29ac, 0, _0xFO4l0d_a)
+	local _0x1bE0O230 = nil
+	local _0x0124F2d3 = nil
+	local function _0x983F5d48(show)
+		local _, ok = _0xV()
+		if not ok then return end
+		if _0x37fFEa_f then
+			return
+		end
+		_0x37fFEa_f = true
+		if show then
+			if _0x1bE0O230 then
+				task.cancel(_0x1bE0O230)
+				_0x1bE0O230 = nil
+			end
+			if _0x0124F2d3 then
+				task.cancel(_0x0124F2d3)
+				_0x0124F2d3 = nil
+			end
+			_0x94D_be9d = false
+			_0x779l749c.Text = "-"
+			window.Visible = true
+			window.BackgroundTransparency = 0
+			_0xE4_1350E.Visible = true
+			local targetSize = _0x63F_l0e9
+			window.Size = UDim2.new(targetSize.X.Scale, targetSize.X.Offset * 0.96, targetSize.Y.Scale, targetSize.Y.Offset * 0.96)
+			local t = _0x10_c8Dl4(window, 0.2, { Size = targetSize }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			_0x10_c8Dl4(shadow, 0.2, { ImageTransparency = 0.5 })
+			t.Completed:Connect(function()
+				_0x37fFEa_f = false
+			end)
+		else
+			if _0x1bE0O230 then
+				task.cancel(_0x1bE0O230)
+				_0x1bE0O230 = nil
+			end
+			if _0x0124F2d3 then
+				task.cancel(_0x0124F2d3)
+				_0x0124F2d3 = nil
+			end
+			setSettingsOpen(false)
+			local currentSize = window.Size
+			local t = _0x10_c8Dl4(
+				window,
+				0.15,
+				{ Size = UDim2.new(currentSize.X.Scale, currentSize.X.Offset * 0.96, currentSize.Y.Scale, currentSize.Y.Offset * 0.96) },
+				Enum.EasingStyle.Quad,
+				Enum.EasingDirection.In
+			)
+			_0x10_c8Dl4(shadow, 0.15, { ImageTransparency = 1 })
+			t.Completed:Connect(function()
+				window.Visible = false
+				window.Size = currentSize
+				_0x37fFEa_f = false
+			end)
+		end
+	end
+	local function _0x5l59dB5d()
+		local _, ok = _0xV()
+		if not ok then return end
+		if _0x37fFEa_f or not window.Visible then
+			return
+		end
+		_0x37fFEa_f = true
+		if _0x1bE0O230 then
+			task.cancel(_0x1bE0O230)
+			_0x1bE0O230 = nil
+		end
+		if _0x0124F2d3 then
+			task.cancel(_0x0124F2d3)
+			_0x0124F2d3 = nil
+		end
+		_0x94D_be9d = not _0x94D_be9d
+		if _0x94D_be9d then
+			setSettingsOpen(false)
+			_0x779l749c.Text = "+"
+			local t = _0x10_c8Dl4(window, 0.2, { Size = _0x61994F52 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			_0x1bE0O230 = task.delay(0.08, function()
+				_0x1bE0O230 = nil
+				if _0x94D_be9d then
+					_0xE4_1350E.Visible = false
+				end
+			end)
+			t.Completed:Connect(function()
+				_0x37fFEa_f = false
+			end)
+		else
+			_0x779l749c.Text = "-"
+			_0xE4_1350E.Visible = true
+			local t = _0x10_c8Dl4(window, 0.2, { Size = _0x63F_l0e9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			t.Completed:Connect(function()
+				_0x37fFEa_f = false
+			end)
+		end
+	end
+	_0x779l749c.MouseButton1Click:Connect(function()
+		_0xd4IE098d(_0x779l749c, C.Accent)
+		_0x5l59dB5d()
+	end)
+	_0xl0D_BFef.MouseButton1Click:Connect(function()
+		_0xd4IE098d(_0xl0D_BFef, C.Danger)
+		_0x983F5d48(false)
+	end)
+	_0xS3.InputBegan:Connect(function(input, gameProcessed)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if wheelHitBtn.Visible and settingsOverlay.Visible then
+				local mouseLoc = _0xS3:GetMouseLocation()
+				local guiInset = _0xS7:GetGuiInset()
+				local pos = Vector2.new(mouseLoc.X, mouseLoc.Y - guiInset.Y)
+				local wPos = wheelContainer.AbsolutePosition
+				local wSz = wheelContainer.AbsoluteSize
+				if pos.X >= wPos.X and pos.X <= wPos.X + wSz.X and pos.Y >= wPos.Y and pos.Y <= wPos.Y + wSz.Y then
+					draggingWheel = true
+					processWheelInput(pos)
+				end
+				local vPos = valHitBtn.AbsolutePosition
+				local vSz = valHitBtn.AbsoluteSize
+				if pos.X >= vPos.X and pos.X <= vPos.X + vSz.X and pos.Y >= vPos.Y and pos.Y <= vPos.Y + vSz.Y then
+					draggingVal = true
+					processValInput(pos)
+				end
+			end
+		end
+		if gameProcessed then return end
+		local _, ok = _0xV()
+		if not ok then return end
+		if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
+			_0x983F5d48(not window.Visible)
+		end
+	end)
 	_0xS3.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			if draggingWheel then
-				processWheelInput(input.Position)
-			elseif draggingVal then
-				processValInput(input.Position)
+			if draggingWheel or draggingVal then
+				local mouseLoc = _0xS3:GetMouseLocation()
+				local guiInset = _0xS7:GetGuiInset()
+				local pos = Vector2.new(mouseLoc.X, mouseLoc.Y - guiInset.Y)
+				if draggingWheel then
+					processWheelInput(pos)
+				end
+				if draggingVal then
+					processValInput(pos)
+				end
 			end
 		end
 	end)
@@ -4227,91 +4383,17 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			draggingVal = false
 		end
 	end)
-
-	local _0x374cF955 = false
-	local _0x70580B_5 = false
-	local _0x7d362dD2 = 0
-	local function _0x51aFD80b(minimized)
-		if _0x70580B_5 or _0x374cF955 == minimized then
-			return
-		end
-		_0x70580B_5 = true
-		_0x7d362dD2 += 1
-		local animId = _0x7d362dD2
-		_0x374cF955 = minimized
-		_0x779l749c.Text = minimized and "+" or "-"
-		if minimized then
-			setSettingsOpen(false)
-			for _, t in ipairs(tabs) do
-				t.page.Visible = false
-			end
-			_0xE4_1350E.ClipsDescendants = true
-			local tSize = _0x10_c8Dl4(window, 0.22, { Size = UDim2.new(0, _0xD2aF29ac, 0, _0xFO4l0d_a) })
-			_0x10_c8Dl4(shadow, 0.22, { ImageTransparency = 0.85 })
-			tSize.Completed:Connect(function()
-				if _0x7d362dD2 == animId and _0x374cF955 then
-					_0xE4_1350E.Visible = false
-				end
-				_0x70580B_5 = false
-			end)
-		else
-			_0xE4_1350E.Visible = true
-			_0xE4_1350E.ClipsDescendants = true
-			local tSize = _0x10_c8Dl4(window, 0.24, { Size = UDim2.new(0, _0xD2aF29ac, 0, _0xaF75616a) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			_0x10_c8Dl4(shadow, 0.24, { ImageTransparency = 0.5 })
-			tSize.Completed:Connect(function()
-				if _0x7d362dD2 == animId and not _0x374cF955 then
-					_0xE4_1350E.ClipsDescendants = false
-					if _0x1d22ed7l then
-						_0x1d22ed7l.page.Position = UDim2.new(0, 12, 0, 8)
-						_0x1d22ed7l.pageScale.Scale = 1
-						_0x1d22ed7l.page.Visible = true
-					end
-				end
-				_0x70580B_5 = false
-			end)
-		end
-	end
-	_0x779l749c.MouseButton1Click:Connect(function()
-		_0xd4IE098d(_0x779l749c, C.Accent)
-		_0x51aFD80b(not _0x374cF955)
-	end)
-	_0xl0D_BFef.MouseButton1Click:Connect(function()
-		_0xd4IE098d(_0xl0D_BFef, C.Danger)
-		hideHeadNick = false
-		applyNickVisibility(player.Character)
-		_0xPurge(_0x34fFFEIO, player, function()
-			_0xl107ElEf.destroy()
-		end)
-	end)
-	_0xS3.InputBegan:Connect(function(input, processed)
-		if processed then return end
-		if input.KeyCode == Enum.KeyCode.RightShift then
-			local _, ok = _0xV()
-			if not ok then return end
-			if not window.Visible then
-				window.Visible = true
-				_0x10_c8Dl4(window, 0.16, { GroupTransparency = 0 })
-			else
-				_0x51aFD80b(not _0x374cF955)
-			end
-		end
-	end)
 	_0xa7B5FE20(true)
 	_0x8eb41_7a("")
 	renderAvailableCapes("")
 	_0x121alf_E("")
 	_0x7eIbb_55()
 	_0xBC2OOb_0()
-	window.Position = UDim2.new(0.5, -_0xD2aF29ac / 2, 0.5, -_0xaF75616a / 2 + 12)
-	window.Visible = true
 	_0x0CFA85O9(_0x34fFFEIO, C, function()
-		if not _0x34fFFEIO or not _0x34fFFEIO.Parent then
-			return
+		local _, ok = _0xV()
+		if ok then
+			_0x983F5d48(true)
 		end
-		_0x10_c8Dl4(window, 0.22, {
-			Position = UDim2.new(0.5, -_0xD2aF29ac / 2, 0.5, -_0xaF75616a / 2)
-		})
 	end)
 end
 _0xBoot(_0xLaunchUI)
