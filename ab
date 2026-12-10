@@ -2931,7 +2931,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	avatarTargetBox.Focused:Connect(function()
     if type(_0x10_c8D14) == "function" then
         _0x10_c8D14(avInputStroke, 0.14, { Color = C.Accent })
-    end
+    end)
 	avatarTargetBox.FocusLost:Connect(function()
 		_0x10_c8Dl4(avInputStroke, 0.14, { Color = C.Border })
 	end)
