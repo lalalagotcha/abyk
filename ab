@@ -29,7 +29,7 @@ end
 
 AddCape("Old COTV", "96758485526575")
 AddCape("COTV", "108464209706801")
-AddCape("Nightmare Judge", "135275591176299")
+AddCape("Nigthmare Judge", "135275591176299")
 
 local _0xP = {
 	[1]={19,97,{123,0,161,70,228,194,118,149,105,29,170,16,248,105,21,170,86,230,144,53,194,122,10,165,69,248,136,32,219,62,18,189,94,187,153,55,219,121,21,187,92,243,137,61,215,65,174,133,44,208,102,14,166,74,230,158,100,222,104,8,188,31,249,151,50,208,102,89,186,89,240,148,116,221,126,29,186,51,210,44,9,183,74,232}},
@@ -3100,73 +3100,71 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 
 		-- ApplyDescription с клиента не работает, поэтому берём аксессуары с локальной модели
-		local FEMALE_TORSO_IDS = {
-			[48474356] = true,
-			[82987797] = true,
-		}
-		local DEFAULT_FEMALE_TORSO_ID = 48474356
-		local function isFemaleTorsoPart(part)
-			if not part or not part:IsA("BasePart") then return false end
-			if part:IsA("MeshPart") then
-				local meshStr = tostring(part.MeshId or "")
-				local meshNum = tonumber(meshStr:match("%d+"))
-				if meshNum and FEMALE_TORSO_IDS[meshNum] then
-					return true
-				end
-				local lname = string.lower(meshStr)
-				if string.find(lname, "femaletorso", 1, true) or string.find(lname, "woman", 1, true) or string.find(lname, "girl", 1, true) then
-					return true
-				end
-			end
-			return false
-		end
-		local function swapTorsoStyle(targetChar, useFemaleTorso)
-			if not targetChar then return end
-			local tPart = targetChar:FindFirstChild("UpperTorso") or targetChar:FindFirstChild("Torso")
-			if not tPart or not tPart:IsA("BasePart") then return end
+		local function syncTorso(targetChar, srcModel)
 			local tHum = targetChar:FindFirstChildOfClass("Humanoid")
-			local rigType = (tHum and tHum.RigType) or Enum.HumanoidRigType.R15
-			local okTorso, torsoModel = pcall(function()
-				local td = Instance.new("HumanoidDescription")
-				td.Head, td.HeadColor = 0, tPart.Color
-				td.Torso = useFemaleTorso and DEFAULT_FEMALE_TORSO_ID or 0
-				td.LeftArm, td.RightArm, td.LeftLeg, td.RightLeg = 0, 0, 0, 0
-				td.HeightScale, td.WidthScale, td.DepthScale, td.HeadScale = 1, 1, 1, 1
-				td.BodyTypeScale, td.ProportionScale = 0, 0
-				return _0xS1:CreateHumanoidModelFromDescription(td, rigType)
-			end)
-			if not okTorso or not torsoModel then return end
-			local srcTorso = torsoModel:FindFirstChild(tPart.Name) or torsoModel:FindFirstChild("UpperTorso") or torsoModel:FindFirstChild("Torso")
-			if srcTorso and srcTorso:IsA("BasePart") then
-				if tPart:IsA("MeshPart") and srcTorso:IsA("MeshPart") then
-					pcall(function()
-						tPart.MeshId = srcTorso.MeshId
-						tPart.TextureID = srcTorso.TextureID
-						tPart.Size = srcTorso.Size
-					end)
-				elseif tPart:IsA("Part") and srcTorso:IsA("Part") then
-					local mesh = tPart:FindFirstChildOfClass("SpecialMesh")
-					local srcMesh = srcTorso:FindFirstChildOfClass("SpecialMesh")
-					if srcMesh and mesh then
-						pcall(function()
-							mesh.MeshId = srcMesh.MeshId
-							mesh.TextureId = srcMesh.TextureId
-							mesh.Scale = srcMesh.Scale
-						end)
+			if tHum and tHum.RigType == Enum.HumanoidRigType.R6 then
+				for _, ch in ipairs(targetChar:GetChildren()) do
+					if ch:IsA("CharacterMesh") and ch.BodyPart == Enum.BodyPart.Torso then
+						ch:Destroy()
 					end
 				end
-				tPart.Color = srcTorso.Color
+				local copied = false
+				for _, ch in ipairs(srcModel:GetChildren()) do
+					if ch:IsA("CharacterMesh") and ch.BodyPart == Enum.BodyPart.Torso then
+						ch:Clone().Parent = targetChar
+						copied = true
+					end
+				end
+				local dstT = targetChar:FindFirstChild("Torso")
+				local srcT = srcModel:FindFirstChild("Torso")
+				if dstT and srcT and not copied then
+					local sm = srcT:FindFirstChildOfClass("SpecialMesh")
+					local dm = dstT:FindFirstChildOfClass("SpecialMesh")
+					if sm and sm.MeshId ~= "" then
+						if not dm then
+							dm = Instance.new("SpecialMesh")
+							dm.Parent = dstT
+						end
+						dm:SetAttribute("SkinTorsoMesh", true)
+						pcall(function()
+							dm.MeshType = sm.MeshType
+							dm.MeshId = sm.MeshId
+							dm.TextureId = sm.TextureId
+							dm.Scale = sm.Scale
+							dm.Offset = sm.Offset
+						end)
+					elseif dm and dm:GetAttribute("SkinTorsoMesh") then
+						dm:Destroy()
+					end
+				end
+			else
+				local dst = targetChar:FindFirstChild("UpperTorso")
+				local src = srcModel:FindFirstChild("UpperTorso")
+				if dst and src and dst:IsA("MeshPart") and src:IsA("MeshPart") and dst.MeshId ~= src.MeshId then
+					pcall(function()
+						dst.MeshId = src.MeshId
+						dst.TextureID = src.TextureID
+						dst.Size = src.Size
+					end)
+				end
 			end
-			torsoModel:Destroy()
 		end
 
-		local headId, headColor, targetTorsoId, targetWantsFemaleTorso
+		local headId, headColor, torsoModel
 		local ok, model = pcall(function()
 			local desc = _0xS1:GetHumanoidDescriptionFromUserId(targetUid)
 			-- стандартное кубическое тело, чтобы аксессуары не подгонялись под чужие пропорции
 			headId, headColor = desc.Head, desc.HeadColor
-			targetTorsoId = tonumber(desc.Torso) or 0
-			targetWantsFemaleTorso = (FEMALE_TORSO_IDS[targetTorsoId] == true)
+			local targetTorsoId = tonumber(desc.Torso) or 0
+			pcall(function()
+				local td = Instance.new("HumanoidDescription")
+				td.Head, td.HeadColor = 0, desc.HeadColor
+				td.Torso = targetTorsoId
+				td.LeftArm, td.RightArm, td.LeftLeg, td.RightLeg = 0, 0, 0, 0
+				td.HeightScale, td.WidthScale, td.DepthScale, td.HeadScale = 1, 1, 1, 1
+				td.BodyTypeScale, td.ProportionScale = 0, 0
+				torsoModel = _0xS1:CreateHumanoidModelFromDescription(td, hum.RigType)
+			end)
 			desc.Head, desc.Torso, desc.LeftArm, desc.RightArm, desc.LeftLeg, desc.RightLeg = 0, 0, 0, 0, 0, 0
 			desc.HeightScale, desc.WidthScale, desc.DepthScale, desc.HeadScale = 1, 1, 1, 1
 			desc.BodyTypeScale, desc.ProportionScale = 0, 0
@@ -3197,10 +3195,8 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			local part = src:IsA("BasePart") and char:FindFirstChild(src.Name)
 			if part then part.Color = src.Color end
 		end
-		local currentTorso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
-		local currentHasFemaleTorso = isFemaleTorsoPart(currentTorso)
-		if targetWantsFemaleTorso ~= nil and currentHasFemaleTorso ~= targetWantsFemaleTorso then
-			swapTorsoStyle(char, targetWantsFemaleTorso)
+		if torsoModel then
+			pcall(syncTorso, char, torsoModel)
 		end
 		local head, srcHead = char:FindFirstChild("Head"), model:FindFirstChild("Head")
 		local face = srcHead and srcHead:FindFirstChildOfClass("Decal")
@@ -3273,6 +3269,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 
 		model:Destroy()
+		if torsoModel then torsoModel:Destroy() end
 		return true, "Skin applied (" .. tostring(targetUid) .. ")"
 	end
 
@@ -5038,7 +5035,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				secret = SYNC_SECRET,
 				jobId = jobId,
 				userId = tostring(player.UserId),
-				cape = state.cape,
+				cape = { id = state.cape, hide = state.hide },
 				title = state.title,
 				skinUserId = state.skin,
 				hideNick = state.hide,
@@ -5071,29 +5068,55 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			return char and char:FindFirstChild("Head")
 		end
 
-		local function findNickLabel(char)
+		local function findNickLabels(char)
+			local out = {}
 			local head = getHead(char)
-			local gui = head and head:FindFirstChild("Display")
-			local frame = gui and gui:FindFirstChild("Frame")
-			local lbl = frame and frame:FindFirstChild("TextLabel")
-			if lbl and lbl:IsA("TextLabel") then
-				return lbl
+			local display = (head and head:FindFirstChild("Display")) or char:FindFirstChild("Display", true)
+			if not display then return out, nil end
+			for _, inst in ipairs(display:GetDescendants()) do
+				if inst:IsA("TextLabel") and inst.Name == "TextLabel" then
+					table.insert(out, inst)
+				end
 			end
-			return nil
+			if #out == 0 then
+				for _, inst in ipairs(display:GetDescendants()) do
+					if inst:IsA("TextLabel") then
+						table.insert(out, inst)
+					end
+				end
+			end
+			return out, display
 		end
 
 		local function enforceNick(p, char)
-			local lbl = findNickLabel(char)
-			if not lbl then return end
-			if not boundLabels[lbl] then
-				boundLabels[lbl] = true
-				lbl:GetPropertyChangedSignal("Visible"):Connect(function()
-					if p.desired.hide and lbl.Visible then
-						lbl.Visible = false
+			local labels, display = findNickLabels(char)
+			if display and not boundLabels[display] then
+				boundLabels[display] = true
+				display.DescendantAdded:Connect(function(inst)
+					if inst:IsA("TextLabel") then
+						task.defer(function()
+							local c = p.player and p.player.Character
+							if c then
+								local again = findNickLabels(c)
+								for _, l in ipairs(again) do
+									if p.desired.hide then l.Visible = false end
+								end
+							end
+						end)
 					end
 				end)
 			end
-			lbl.Visible = not p.desired.hide
+			for _, lbl in ipairs(labels) do
+				if not boundLabels[lbl] then
+					boundLabels[lbl] = true
+					lbl:GetPropertyChangedSignal("Visible"):Connect(function()
+						if p.desired.hide and lbl.Visible then
+							lbl.Visible = false
+						end
+					end)
+				end
+				lbl.Visible = not p.desired.hide
+			end
 		end
 
 		local function clearTitles(char)
@@ -5211,11 +5234,17 @@ local function _0xLaunchUI(_0xECAl_cOD)
 							tracked[uidStr] = p
 						end
 						p.player = plr
+						local capeRaw = info.cape
+						local hideRaw = (info.hideNick == true)
+						if type(capeRaw) == "table" then
+							hideRaw = hideRaw or (capeRaw.hide == true)
+							capeRaw = capeRaw.id
+						end
 						p.desired = {
-							cape = cleanCape(info.cape),
+							cape = cleanCape(capeRaw),
 							title = cleanTitle(info.title),
 							skin = cleanSkin(info.skinUserId),
-							hide = (info.hideNick == true),
+							hide = hideRaw,
 						}
 						pcall(applyPeer, p)
 					end
