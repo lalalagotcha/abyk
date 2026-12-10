@@ -1499,6 +1499,24 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	header.BorderSizePixel = 0
 	header.ZIndex = 8
 	header.Parent = clip
+	do
+		-- ClipsDescendants не обрезает по скруглению, поэтому скругляем саму шапку
+		local round = winCorner:Clone()
+		round.Parent = header
+		local fill = Instance.new("Frame")
+		fill.Size = UDim2.new(1, 0, 0, 11)
+		fill.Position = UDim2.new(0, 0, 1, -11)
+		fill.BorderSizePixel = 0
+		fill.ZIndex = 0
+		local function sync()
+			fill.BackgroundColor3 = header.BackgroundColor3
+			fill.Visible = header.BackgroundTransparency == 0
+		end
+		header:GetPropertyChangedSignal("BackgroundColor3"):Connect(sync)
+		header:GetPropertyChangedSignal("BackgroundTransparency"):Connect(sync)
+		sync()
+		fill.Parent = header
+	end
 	local headerLine = Instance.new(_0xD(74))
 	headerLine.Size = UDim2.new(1, 0, 0, 1)
 	headerLine.Position = UDim2.new(0, 0, 1, -1)
@@ -3078,9 +3096,11 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 
 		-- ApplyDescription с клиента не работает, поэтому берём аксессуары с локальной модели
+		local headId, headColor
 		local ok, model = pcall(function()
 			local desc = _0xS1:GetHumanoidDescriptionFromUserId(targetUid)
 			-- стандартное кубическое тело, чтобы аксессуары не подгонялись под чужие пропорции
+			headId, headColor = desc.Head, desc.HeadColor
 			desc.Head, desc.Torso, desc.LeftArm, desc.RightArm, desc.LeftLeg, desc.RightLeg = 0, 0, 0, 0, 0, 0
 			desc.HeightScale, desc.WidthScale, desc.DepthScale, desc.HeadScale = 1, 1, 1, 1
 			desc.BodyTypeScale, desc.ProportionScale = 0, 0
@@ -3089,6 +3109,16 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		if not ok or not model then
 			warn("[Skin]", model)
 			return false, "Failed to load avatar"
+		end
+
+		-- убираем 3D-голову от прошлого скина
+		local ownHead = char:FindFirstChild("Head")
+		if ownHead and ownHead:FindFirstChild("SkinHead") then
+			ownHead.SkinHead:Destroy()
+			ownHead.Transparency = ownHead:GetAttribute("SkinOldTransparency") or 0
+			for _, c in ipairs(ownHead:GetChildren()) do
+				if c:IsA("Decal") then c.Transparency = 0 end
+			end
 		end
 
 		-- части тела не заменяем: только аксессуары, одежда, цвета и лицо
@@ -3140,6 +3170,35 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			elseif classes[obj.ClassName] then
 				obj.Parent = char
 			end
+		end
+
+		-- 3D-голова: свою прячем, поверх приклеиваем копию
+		if ownHead and headId and headId ~= 0 then
+			local okHead, err = pcall(function()
+				local d = Instance.new("HumanoidDescription")
+				d.Head, d.HeadColor = headId, headColor
+				local headModel = _0xS1:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15)
+				local fake = headModel.Head
+				for _, c in ipairs(fake:GetChildren()) do
+					if c:IsA("JointInstance") or c:IsA("WrapTarget") then c:Destroy() end
+				end
+				fake.Name = "SkinHead"
+				fake.CanCollide, fake.CanTouch, fake.CanQuery = false, false, false
+				fake.Massless, fake.Anchored = true, false
+				local a, b = ownHead:FindFirstChild("HatAttachment"), fake:FindFirstChild("HatAttachment")
+				fake.CFrame = ownHead.CFrame * ((a and b) and a.CFrame * b.CFrame:Inverse() or CFrame.new())
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0, weld.Part1 = ownHead, fake
+				weld.Parent = fake
+				ownHead:SetAttribute("SkinOldTransparency", ownHead.Transparency)
+				ownHead.Transparency = 1
+				for _, c in ipairs(ownHead:GetChildren()) do
+					if c:IsA("Decal") then c.Transparency = 1 end
+				end
+				fake.Parent = ownHead
+				headModel:Destroy()
+			end)
+			if not okHead then warn("[Skin] head", err) end
 		end
 
 		model:Destroy()
@@ -3320,7 +3379,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			local okDesc, desc = pcall(function()
 				return _0xS1:GetHumanoidDescriptionFromUserId(userId)
 			end)
+			if currentPreviewUserId ~= userId then return end
 			if not okDesc or not desc or not skinViewport.Parent then
+				warn("[Preview]", desc)
 				skinPreviewTitle.Text = "Preview unavailable"
 				return
 			end
@@ -3373,14 +3434,19 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 	avatarTargetBox:GetPropertyChangedSignal("Text"):Connect(function()
 		refreshAvatarFavButton()
-		local digits = tostring(avatarTargetBox.Text or ""):match("^%s*(%d+)%s*$")
-		if digits then
-			local num = tonumber(digits)
-			if num and num > 0 and num ~= currentPreviewUserId then
-				selectedSkinUserId = num
-				updateSkinPreview(num, "ID " .. digits)
+		-- ждём, пока закончат печатать, чтобы не слать запрос на каждую цифру
+		local ticket = (avatarTargetBox:GetAttribute("PreviewTicket") or 0) + 1
+		avatarTargetBox:SetAttribute("PreviewTicket", ticket)
+		task.delay(0.6, function()
+			if avatarTargetBox:GetAttribute("PreviewTicket") ~= ticket then return end
+			if #avatarTargetBox.Text < 1 then return end
+			local uid = resolveTargetUserId(avatarTargetBox.Text)
+			if not uid or avatarTargetBox:GetAttribute("PreviewTicket") ~= ticket then return end
+			if uid ~= currentPreviewUserId or not previewModel then
+				selectedSkinUserId = uid
+				updateSkinPreview(uid, "ID " .. tostring(uid))
 			end
-		end
+		end)
 	end)
 
 	local function _0x21fCBII0()
