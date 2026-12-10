@@ -1370,6 +1370,22 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		bgImageTransp = 0.65
 	}
 
+	local function buildAccentPalette(sourceColor, isLight)
+		local h, s, v = sourceColor:ToHSV()
+		local sat = math.clamp(s < 0.08 and 0.45 or s, 0.35, 0.85)
+		if isLight then
+			local acc = Color3.fromHSV(h, math.clamp(sat * 1.05, 0.4, 0.9), math.clamp(v * 0.72, 0.28, 0.62))
+			local rowEq = Color3.fromHSV(h, math.clamp(sat * 0.45, 0.15, 0.38), 0.88)
+			local soft = Color3.fromHSV(h, math.clamp(sat * 0.65, 0.22, 0.55), 0.78)
+			return acc, rowEq, soft
+		else
+			local acc = Color3.fromHSV(h, sat, math.clamp(v * 1.15, 0.55, 1.0))
+			local rowEq = Color3.fromHSV(h, math.clamp(sat * 0.55, 0.18, 0.48), math.clamp(v * 0.42, 0.12, 0.28))
+			local soft = Color3.fromHSV(h, math.clamp(sat * 0.65, 0.22, 0.58), math.clamp(v * 0.62, 0.2, 0.42))
+			return acc, rowEq, soft
+		end
+	end
+
 	local _0xD2aF29ac = _0xM._w[1] * _0x1dA091bl
 	local _0xaF75616a = _0xM._w[2] * _0x1dA091bl
 	local _0xFO4l0d_a = _0xM._w[3] * _0x1dA091bl
@@ -1930,6 +1946,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		return btn
 	end
 
+	local subTabBars = {}
 	local function createSubTabBar(parent, labels, onSwitch)
 		local bar = Instance.new(_0xD(74))
 		bar.Size = UDim2.new(1, 0, 0, 26)
@@ -1972,6 +1989,8 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 
 		local function paintButtons()
+			bar.BackgroundColor3 = C.Surface
+			bs.Color = C.Border
 			for idx, b in ipairs(buttons) do
 				local active = (idx == currentMode)
 				_0x10_c8Dl4(b, 0.14, {
@@ -1994,6 +2013,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			end)
 		end
 
+		table.insert(subTabBars, {
+			paint = paintButtons,
+			getMode = function() return currentMode end
+		})
 		return bar, setMode, paintButtons
 	end
 
@@ -2011,6 +2034,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	local _0xdfIIe1ac = {}
 	local savedEquippedTitle = nil
 	local hideHeadNick = false
+	local applyThemeAndStyle = nil
 
 	local function applyNickVisibility(char)
 		if not char then return end
@@ -2065,15 +2089,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				local isFav = isTitleFavorited(titleName)
 				entry.isEquipped = isEq
 				entry.row.LayoutOrder = isEq and 0 or entry.baseOrder
-				_0x10_c8Dl4(entry.row, 0.16, {
-					BackgroundColor3 = isEq and C.RowEquipped or C.Row
-				})
-				_0x10_c8Dl4(entry.rowStroke, 0.16, {
-					Color = isEq and C.Accent or (isFav and C.BorderLight or C.Border)
-				})
-				_0x10_c8Dl4(entry.previewStroke, 0.16, {
-					Color = isEq and C.Accent or C.Border
-				})
+				entry.row.BackgroundColor3 = isEq and C.RowEquipped or C.Row
+				entry.rowStroke.Color = isEq and C.Accent or (isFav and C.BorderLight or C.Border)
+				entry.previewStroke.Color = isEq and C.Accent or C.Border
 				entry.actionLbl.Text = isEq and _0xD(140) or _0xD(141)
 				entry.actionLbl.TextColor3 = isEq and C.Accent or C.Text
 				if entry.favBadge and entry.favBadge.Parent then
@@ -2521,8 +2539,8 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			local isActive = (_0xl107ElEf.equipped and currentDigits ~= "" and currentDigits == itemDigits)
 			local isFav = isCapeFavorited(item.itemData)
 			item.isActive = isActive
-			_0x10_c8Dl4(item.row, 0.14, { BackgroundColor3 = isActive and C.RowEquipped or C.Row })
-			_0x10_c8Dl4(item.stroke, 0.14, { Color = isActive and C.Accent or (isFav and C.BorderLight or C.Border) })
+			item.row.BackgroundColor3 = isActive and C.RowEquipped or C.Row
+			item.stroke.Color = isActive and C.Accent or (isFav and C.BorderLight or C.Border)
 			if item.nameLbl and item.nameLbl.Parent then
 				item.nameLbl.TextColor3 = C.Text
 				item.nameLbl.TextTransparency = 0
@@ -2642,11 +2660,11 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		if _0xl107ElEf.equipped then
 			_0x45O128I0.Text = _0xD(159)
 			_0x45O128I0.TextColor3 = C.Accent
-			_0x10_c8Dl4(_0x45O128I0, 0.12, { BackgroundColor3 = C.RowEquipped })
+			_0x45O128I0.BackgroundColor3 = C.RowEquipped
 		else
 			_0x45O128I0.Text = _0xD(157)
 			_0x45O128I0.TextColor3 = C.Text
-			_0x10_c8Dl4(_0x45O128I0, 0.12, { BackgroundColor3 = C.Row })
+			_0x45O128I0.BackgroundColor3 = C.Row
 		end
 		refreshCapePresetRows()
 	end
@@ -2854,22 +2872,283 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x7eIbb_55()
 	end)
 
-	local _0xlI78b4F8 = _0xbF5ld003(_0x8el7cd4_, _0xD(163))
-	_0x9f0cFa11.searchBox = _0xlI78b4F8
-	local _0xD6llbD21 = _0xfEfd1Dfc(_0x8el7cd4_, 36, 80, 5)
+	local avatarView = Instance.new(_0xD(74))
+	avatarView.Name = "AvatarFolder"
+	avatarView.Size = UDim2.new(1, 0, 1, -32)
+	avatarView.Position = UDim2.new(0, 0, 0, 32)
+	avatarView.BackgroundTransparency = 1
+	avatarView.ZIndex = 5
+	avatarView.Parent = _0x8el7cd4_
+
+	local configsView = Instance.new(_0xD(74))
+	configsView.Name = "ConfigurationsFolder"
+	configsView.Size = UDim2.new(1, 0, 1, -32)
+	configsView.Position = UDim2.new(0, 0, 0, 32)
+	configsView.BackgroundTransparency = 1
+	configsView.Visible = false
+	configsView.ZIndex = 5
+	configsView.Parent = _0x8el7cd4_
+
+	local avatarInputHolder = Instance.new(_0xD(74))
+	avatarInputHolder.Size = UDim2.new(1, 0, 0, 32)
+	avatarInputHolder.Position = UDim2.new(0, 0, 0, 0)
+	avatarInputHolder.BackgroundColor3 = C.Surface
+	avatarInputHolder.BackgroundTransparency = 0
+	avatarInputHolder.BorderSizePixel = 0
+	avatarInputHolder.ZIndex = 7
+	avatarInputHolder.Parent = avatarView
+	local avInputCorner = Instance.new(_0xD(75))
+	avInputCorner.CornerRadius = UDim.new(0, 7)
+	avInputCorner.Parent = avatarInputHolder
+	local avInputStroke = Instance.new(_0xD(101))
+	avInputStroke.Color = C.Border
+	avInputStroke.Thickness = 1
+	avInputStroke.Parent = avatarInputHolder
+
+	local avatarTargetBox = Instance.new(_0xD(71))
+	avatarTargetBox.Size = UDim2.new(1, -16, 1, 0)
+	avatarTargetBox.Position = UDim2.new(0, 8, 0, 0)
+	avatarTargetBox.BackgroundTransparency = 1
+	avatarTargetBox.PlaceholderText = "Enter username or UserId..."
+	avatarTargetBox.PlaceholderColor3 = C.Muted
+	avatarTargetBox.Text = ""
+	avatarTargetBox.TextColor3 = C.Text
+	avatarTargetBox.TextSize = 12
+	avatarTargetBox.Font = Enum.Font.Code
+	avatarTargetBox.TextXAlignment = Enum.TextXAlignment.Left
+	avatarTargetBox.ClearTextOnFocus = false
+	avatarTargetBox.ZIndex = 8
+	avatarTargetBox.Parent = avatarInputHolder
+	_0x9f0cFa11.searchBox = avatarTargetBox
+
+	avatarTargetBox.Focused:Connect(function()
+		_0x10_c8Dl4(avInputStroke, 0.14, { Color = C.Accent })
+	end)
+	avatarTargetBox.FocusLost:Connect(function()
+		_0x10_c8Dl4(avInputStroke, 0.14, { Color = C.Border })
+	end)
+
+	local applyAvatarBtn = _xedcbCF1B(
+		avatarView,
+		"Copy Skin",
+		UDim2.new(0, 0, 0, 40),
+		UDim2.new(0.62, -4, 0, 32)
+	)
+	local useSelectedSkinBtn = _xedcbCF1B(
+		avatarView,
+		"From Selected",
+		UDim2.new(0.62, 4, 0, 40),
+		UDim2.new(0.38, -4, 0, 32)
+	)
+
+	local avatarInfoCard = Instance.new(_0xD(74))
+	avatarInfoCard.Size = UDim2.new(1, 0, 0, 74)
+	avatarInfoCard.Position = UDim2.new(0, 0, 0, 80)
+	avatarInfoCard.BackgroundColor3 = C.Surface
+	avatarInfoCard.BackgroundTransparency = 0
+	avatarInfoCard.BorderSizePixel = 0
+	avatarInfoCard.ZIndex = 6
+	avatarInfoCard.Parent = avatarView
+	local avCardCorner = Instance.new(_0xD(75))
+	avCardCorner.CornerRadius = UDim.new(0, 7)
+	avCardCorner.Parent = avatarInfoCard
+	local avCardStroke = Instance.new(_0xD(101))
+	avCardStroke.Color = C.Border
+	avCardStroke.Thickness = 1
+	avCardStroke.Parent = avatarInfoCard
+
+	local avInfoTitle = Instance.new(_0xD(69))
+	avInfoTitle.Size = UDim2.new(1, -16, 0, 20)
+	avInfoTitle.Position = UDim2.new(0, 8, 0, 6)
+	avInfoTitle.BackgroundTransparency = 1
+	avInfoTitle.Text = "Avatar Appearance Copier"
+	avInfoTitle.TextColor3 = C.Text
+	avInfoTitle.TextSize = 12
+	avInfoTitle.Font = Enum.Font.GothamMedium
+	avInfoTitle.TextXAlignment = Enum.TextXAlignment.Left
+	avInfoTitle.ZIndex = 7
+	avInfoTitle.Parent = avatarInfoCard
+
+	local avInfoDesc = Instance.new(_0xD(69))
+	avInfoDesc.Size = UDim2.new(1, -16, 0, 36)
+	avInfoDesc.Position = UDim2.new(0, 8, 0, 28)
+	avInfoDesc.BackgroundTransparency = 1
+	avInfoDesc.Text = "Applies outfits, clothing and colors while keeping body parts intact."
+	avInfoDesc.TextColor3 = C.Muted
+	avInfoDesc.TextSize = 10
+	avInfoDesc.Font = Enum.Font.Code
+	avInfoDesc.TextWrapped = true
+	avInfoDesc.TextXAlignment = Enum.TextXAlignment.Left
+	avInfoDesc.TextYAlignment = Enum.TextYAlignment.Top
+	avInfoDesc.ZIndex = 7
+	avInfoDesc.Parent = avatarInfoCard
+
+	local savedSkinUserId = nil
+
+	local function resolveTargetUserId(rawQuery)
+		local trimmed = tostring(rawQuery or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if trimmed == "" then
+			return nil, "Enter a username or UserId"
+		end
+		local numericId = tonumber(trimmed)
+		if numericId and math.floor(numericId) == numericId and numericId > 0 then
+			return numericId, nil
+		end
+		local ok, uid = pcall(function()
+			return _0xS1:GetUserIdFromNameAsync(trimmed)
+		end)
+		if ok and type(uid) == "number" and uid > 0 then
+			return uid, nil
+		end
+		return nil, "User not found: " .. trimmed
+	end
+
+	local function applySkinFromUserId(char, targetUid)
+		local _, execOk = _0xV()
+		if not execOk or not char or not targetUid then
+			return false, "Character not ready"
+		end
+		local hum = char:FindFirstChildOfClass(_0xD(107)) or char:WaitForChild(_0xD(107), 8)
+		if not hum then
+			return false, "Humanoid missing"
+		end
+		local okDesc, desc = pcall(function()
+			return _0xS1:GetHumanoidDescriptionFromUserId(targetUid)
+		end)
+		if not okDesc or not desc then
+			return false, "Failed to load avatar description"
+		end
+
+		for _, child in ipairs(char:GetChildren()) do
+			if child:IsA("Accessory") or child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") or child:IsA("CharacterMesh") then
+				child:Destroy()
+			end
+		end
+
+		local preservedSizes = {}
+		for _, propName in ipairs({ "BodyTypeScale", "BodyProportionScale", "HeadScale", "WidthScale", "HeightScale", "DepthScale" }) do
+			local okProp, val = pcall(function()
+				return desc[propName]
+			end)
+			if okProp and type(val) == "number" then
+				preservedSizes[propName] = val
+			end
+		end
+
+		local okApply, applyErr = pcall(function()
+			hum:ApplyDescription(desc)
+		end)
+		if not okApply then
+			pcall(function()
+				local bodyColors = char:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
+				bodyColors.HeadColor3 = desc.HeadColor
+				bodyColors.TorsoColor3 = desc.TorsoColor
+				bodyColors.LeftArmColor3 = desc.LeftArmColor
+				bodyColors.RightArmColor3 = desc.RightArmColor
+				bodyColors.LeftLegColor3 = desc.LeftLegColor
+				bodyColors.RightLegColor3 = desc.RightLegColor
+				bodyColors.Parent = char
+
+				if desc.Shirt and desc.Shirt > 0 then
+					local sh = Instance.new("Shirt")
+					sh.ShirtTemplate = "rbxassetid://" .. tostring(desc.Shirt)
+					sh.Parent = char
+				end
+				if desc.Pants and desc.Pants > 0 then
+					local pa = Instance.new("Pants")
+					pa.PantsTemplate = "rbxassetid://" .. tostring(desc.Pants)
+					pa.Parent = char
+				end
+				if desc.GraphicTShirt and desc.GraphicTShirt > 0 then
+					local sg = Instance.new("ShirtGraphic")
+					sg.Graphic = "rbxassetid://" .. tostring(desc.GraphicTShirt)
+					sg.Parent = char
+				end
+				if type(desc.HatAccessory) == "string" and desc.HatAccessory ~= "" then
+					pcall(function()
+						hum:AddAccessory(desc.HatAccessory)
+					end)
+				end
+			end)
+			return true, "Applied (fallback): " .. tostring(applyErr)
+		end
+
+		for propName, val in pairs(preservedSizes) do
+			pcall(function()
+				desc[propName] = val
+			end)
+		end
+
+		return true, "Skin applied (" .. tostring(targetUid) .. ")"
+	end
+
+	player.CharacterAdded:Connect(function(newChar)
+		if savedSkinUserId then
+			task.spawn(function()
+				task.wait(0.35)
+				applySkinFromUserId(newChar, savedSkinUserId)
+			end)
+		end
+	end)
+
+	applyAvatarBtn.MouseButton1Click:Connect(function()
+		local _, ok = _0xV()
+		if not ok then return end
+		_0xd4IE098d(applyAvatarBtn, C.Accent)
+		local char = player.Character
+		if not char then
+			_0x77168AA0("Character not spawned", C.Danger)
+			return
+		end
+		_0x77168AA0("Resolving avatar...", C.Accent)
+		task.spawn(function()
+			local uid, errMsg = resolveTargetUserId(avatarTargetBox.Text)
+			if not uid then
+				_0x77168AA0(errMsg or "Invalid target", C.Danger)
+				return
+			end
+			savedSkinUserId = uid
+			local appliedOk, statusMsg = applySkinFromUserId(char, uid)
+			_0x77168AA0(statusMsg, appliedOk and C.Accent or C.Danger)
+		end)
+	end)
+
 	local _0x04eDCe8C = nil
+	useSelectedSkinBtn.MouseButton1Click:Connect(function()
+		local _, ok = _0xV()
+		if not ok then return end
+		_0xd4IE098d(useSelectedSkinBtn, C.Accent)
+		if not _0x04eDCe8C or not _0x04eDCe8C.Parent then
+			_0x77168AA0(_0xD(169), C.Danger)
+			return
+		end
+		avatarTargetBox.Text = tostring(_0x04eDCe8C.UserId)
+		savedSkinUserId = _0x04eDCe8C.UserId
+		local char = player.Character
+		if not char then
+			_0x77168AA0("Character not spawned", C.Danger)
+			return
+		end
+		task.spawn(function()
+			local appliedOk, statusMsg = applySkinFromUserId(char, _0x04eDCe8C.UserId)
+			_0x77168AA0(statusMsg, appliedOk and C.Accent or C.Danger)
+		end)
+	end)
+
+	local _0xlI78b4F8 = _0xbF5ld003(configsView, _0xD(163))
+	local _0xD6llbD21 = _0xfEfd1Dfc(configsView, 36, 80, 5)
 	local function _0x21fCBII0()
 		for _, child in ipairs(_0xD6llbD21:GetChildren()) do
 			if child:IsA(_0xD(74)) and child:GetAttribute(_0xD(164)) then
 				local isSel = (_0x04eDCe8C ~= nil and tostring(_0x04eDCe8C.UserId) == tostring(child:GetAttribute(_0xD(164))))
 				local stroke = child:FindFirstChildOfClass(_0xD(101))
-				_0x10_c8Dl4(child, 0.12, {
-					BackgroundColor3 = isSel and C.RowEquipped or C.Row
-				})
+				child.BackgroundColor3 = isSel and C.RowEquipped or C.Row
 				if stroke then
-					_0x10_c8Dl4(stroke, 0.12, {
-						Color = isSel and C.Accent or C.Border
-					})
+					stroke.Color = isSel and C.Accent or C.Border
+				end
+				local lbl = child:FindFirstChildOfClass(_0xD(69))
+				if lbl then
+					lbl.TextColor3 = isSel and C.Accent or C.Text
 				end
 			end
 		end
@@ -2960,13 +3239,13 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
 	local _0xB5EBcl62 = _0xedcbCF1B(
-		_0x8el7cd4_,
+		configsView,
 		_0xD(167),
 		UDim2.new(0, 0, 1, -34),
 		UDim2.new(0.56, -3, 0, 32)
 	)
 	local _0x_8b9dbB7 = _0xedcbCF1B(
-		_0x8el7cd4_,
+		configsView,
 		_0xD(168),
 		UDim2.new(0.56, 3, 1, -34),
 		UDim2.new(0.44, -3, 0, 32)
@@ -3011,24 +3290,35 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x77168AA0(_0xD(173), C.Accent)
 	end)
 	local hideNickBtn = _0xedcbCF1B(
-		_0x8el7cd4_,
+		configsView,
 		"Hide Head Nick: OFF",
 		UDim2.new(0, 0, 1, -72),
 		UDim2.new(1, 0, 0, 32)
 	)
+	local function refreshHideNickButton()
+		hideNickBtn.Text = hideHeadNick and "Hide Head Nick: ON" or "Hide Head Nick: OFF"
+		hideNickBtn.TextColor3 = hideHeadNick and C.Accent or C.Text
+		hideNickBtn.BackgroundColor3 = hideHeadNick and C.RowEquipped or C.Row
+	end
 	hideNickBtn.MouseButton1Click:Connect(function()
 		local _, ok = _0xV()
 		if not ok then return end
 		_0xd4IE098d(hideNickBtn, C.Accent)
 		hideHeadNick = not hideHeadNick
-		hideNickBtn.Text = hideHeadNick and "Hide Head Nick: ON" or "Hide Head Nick: OFF"
-		hideNickBtn.TextColor3 = hideHeadNick and C.Accent or C.Text
-		_0x10_c8Dl4(hideNickBtn, 0.14, {
-			BackgroundColor3 = hideHeadNick and C.RowEquipped or C.Row
-		})
+		refreshHideNickButton()
 		applyNickVisibility(player.Character)
 		_0x77168AA0(hideHeadNick and "Head nickname hidden" or "Head nickname visible", hideHeadNick and C.Accent or C.Muted)
 	end)
+
+	createSubTabBar(_0x8el7cd4_, { "Avatar", "Configurations" }, function(mode)
+		avatarView.Visible = (mode == 1)
+		configsView.Visible = (mode == 2)
+		_0x9f0cFa11.searchBox = (mode == 1) and avatarTargetBox or _0xlI78b4F8
+		if mode == 2 then
+			_0x121alf_E(_0xlI78b4F8.Text)
+		end
+	end)
+
 	local _0x5F3bd0lI = _0xfEfd1Dfc(_0xff76Oae6, 0, 4, 6)
 	for idx, entry in ipairs(_0xc54ODDfc) do
 		local row = Instance.new(_0xD(74))
@@ -3607,10 +3897,29 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	cbic.CornerRadius = UDim.new(0, 6)
 	cbic.Parent = clearBgImgBtn
 
-	local function applyThemeAndStyle()
+	local function refreshDynamicAccents()
+		valKnob.BackgroundColor3 = C.Accent
+		for _, barItem in ipairs(subTabBars) do
+			if barItem and barItem.paint then
+				barItem.paint()
+			end
+		end
+		_0xBbIF31CB()
+		refreshCapePresetRows()
+		_0x21fCBII0()
+		refreshHideNickButton()
+	end
+
+	applyThemeAndStyle = function()
 		local base = THEMES[uiState.theme] or THEMES.Dark
 		for k, v in pairs(base) do
 			C[k] = v
+		end
+		if uiState.customBgColor then
+			local acc, rowEq, soft = buildAccentPalette(uiState.customBgColor, uiState.theme == "Light")
+			C.Accent = acc
+			C.RowEquipped = rowEq
+			C.AccentSoft = soft
 		end
 		local activeBg = uiState.customBgColor or C.Canvas
 		window.BackgroundColor3 = activeBg
@@ -3693,6 +4002,13 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		capeSearchBox.Parent.BackgroundColor3 = C.Surface
 		capeSearchBox.TextColor3 = C.Text
 		capeSearchBox.PlaceholderColor3 = C.Muted
+		avatarInputHolder.BackgroundColor3 = C.Surface
+		avatarTargetBox.TextColor3 = C.Text
+		avatarTargetBox.PlaceholderColor3 = C.Muted
+		avatarInfoCard.BackgroundColor3 = C.Surface
+		avCardStroke.Color = C.Border
+		avInfoTitle.TextColor3 = C.Text
+		avInfoDesc.TextColor3 = C.Muted
 		_0xlI78b4F8.Parent.BackgroundColor3 = C.Surface
 		_0xlI78b4F8.TextColor3 = C.Text
 		_0xlI78b4F8.PlaceholderColor3 = C.Muted
@@ -3702,6 +4018,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x121alf_E(_0xlI78b4F8.Text)
 		_0x7eIbb_55()
 		_0xBC2OOb_0()
+		refreshDynamicAccents()
 	end
 
 	local chromaPhase = 0
@@ -3711,6 +4028,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 		chromaPhase = (chromaPhase + dt * 0.22) % 1
 		local shiftCol = Color3.fromHSV(chromaPhase, 0.55, (uiState.theme == "Light") and 0.65 or 0.95)
+		C.Accent = shiftCol
 		pulseDot.BackgroundColor3 = shiftCol
 		if particleCtrl then
 			particleCtrl.setColor(shiftCol)
@@ -3718,20 +4036,33 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		for _, t in ipairs(tabs) do
 			t.bar.BackgroundColor3 = shiftCol
 		end
+		refreshDynamicAccents()
 	end)
 
 	local wheelHue, wheelSat, wheelVal = 0.45, 0.4, 0.22
 	local function updateWheelColor()
 		local chosen = Color3.fromHSV(wheelHue, wheelSat, wheelVal)
 		uiState.customBgColor = chosen
+		local acc, rowEq, soft = buildAccentPalette(chosen, uiState.theme == "Light")
+		C.Accent = acc
+		C.RowEquipped = rowEq
+		C.AccentSoft = soft
 		window.BackgroundColor3 = chosen
 		window.BackgroundTransparency = 0
+		pulseDot.BackgroundColor3 = C.Accent
+		if particleCtrl then
+			particleCtrl.setColor(C.Accent)
+		end
+		for _, t in ipairs(tabs) do
+			t.bar.BackgroundColor3 = C.Accent
+		end
 		colorPreviewBox.BackgroundColor3 = chosen
 		local r = math.floor(chosen.R * 255 + 0.5)
 		local g = math.floor(chosen.G * 255 + 0.5)
 		local b = math.floor(chosen.B * 255 + 0.5)
 		colorHexLbl.Text = string.format("#%02X%02X%02X (%d,%d,%d)", r, g, b, r, g, b)
 		colorHexLbl.TextColor3 = (wheelVal > 0.55) and Color3.fromRGB(20, 22, 28) or Color3.fromRGB(240, 242, 248)
+		refreshDynamicAccents()
 	end
 
 	local draggingWheel = false
@@ -3810,47 +4141,58 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	resetBgColorBtn.MouseButton1Click:Connect(function()
 		_0xd4IE098d(resetBgColorBtn, C.Accent)
 		uiState.customBgColor = nil
+		wheelCursor.Position = UDim2.new(0.5, 0, 0.5, 0)
 		colorHexLbl.Text = "Default Theme Bg"
 		applyThemeAndStyle()
-		_0x77168AA0("Background color reset", C.Muted)
+		_0x77168AA0("Background color reset", C.Accent)
 	end)
+
 	applyBgImgBtn.MouseButton1Click:Connect(function()
 		_0xd4IE098d(applyBgImgBtn, C.Accent)
 		local rawId = tostring(bgImgBox.Text or ""):gsub("%s+", "")
 		if rawId == "" then
-			customBgImage.Visible = false
 			customBgImage.Image = ""
-			_0x77168AA0("Cleared background image", C.Muted)
+			customBgImage.Visible = false
+			uiState.bgImageId = ""
+			_0x77168AA0("Background image cleared", C.Muted)
 			return
 		end
-		local norm = _0xN(rawId, rawId)
-		uiState.bgImageId = norm
-		customBgImage.Image = norm
+		local normalized = _0xN(rawId, rawId)
+		uiState.bgImageId = normalized
+		customBgImage.Image = normalized
 		customBgImage.ImageTransparency = uiState.bgImageTransp
 		customBgImage.Visible = true
 		_0x77168AA0("Background image applied", C.Accent)
 	end)
+
 	clearBgImgBtn.MouseButton1Click:Connect(function()
 		_0xd4IE098d(clearBgImgBtn, C.Accent)
 		bgImgBox.Text = ""
 		uiState.bgImageId = ""
 		customBgImage.Image = ""
 		customBgImage.Visible = false
-		_0x77168AA0("Background image removed", C.Muted)
+		_0x77168AA0("Background image cleared", C.Muted)
 	end)
 
-	local function toggleSettingsDrawer(forceState)
-		local show = (forceState ~= nil) and forceState or (not settingsOverlay.Visible)
-		if show then
+	bgOpacitySliderLbl.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			uiState.bgImageTransp = (uiState.bgImageTransp <= 0.35) and 0.65 or ((uiState.bgImageTransp <= 0.65) and 0.85 or 0.25)
+			customBgImage.ImageTransparency = uiState.bgImageTransp
+			local opPct = math.floor((1 - uiState.bgImageTransp) * 100 + 0.5)
+			bgOpacitySliderLbl.Text = "Image Opacity: " .. tostring(opPct) .. "%"
+		end
+	end)
+
+	local function setSettingsOpen(open)
+		if open then
 			settingsOverlay.Visible = true
-			settingsOverlay.BackgroundTransparency = 1
-			settingsPanel.Position = UDim2.new(0.5, 0, 0.5, 14)
-			_0x10_c8Dl4(settingsOverlay, 0.16, { BackgroundTransparency = 0.45 })
-			_0x10_c8Dl4(settingsPanel, 0.2, { Position = UDim2.new(0.5, 0, 0.5, 0) })
+			settingsPanel.Position = UDim2.new(0.5, 0, 0.5, 10)
+			_0x10_c8Dl4(settingsOverlay, 0.14, { BackgroundTransparency = 0.45 })
+			_0x10_c8Dl4(settingsPanel, 0.16, { Position = UDim2.new(0.5, 0, 0.5, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		else
-			_0x10_c8Dl4(settingsOverlay, 0.14, { BackgroundTransparency = 1 })
-			local t = _0x10_c8Dl4(settingsPanel, 0.14, { Position = UDim2.new(0.5, 0, 0.5, 10) })
-			t.Completed:Connect(function()
+			local t1 = _0x10_c8Dl4(settingsOverlay, 0.12, { BackgroundTransparency = 1 })
+			_0x10_c8Dl4(settingsPanel, 0.12, { Position = UDim2.new(0.5, 0, 0.5, 8) })
+			t1.Completed:Connect(function()
 				if settingsOverlay.BackgroundTransparency >= 0.95 then
 					settingsOverlay.Visible = false
 				end
@@ -3858,76 +4200,21 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 	end
 
-	_0x6AcECD3d.MouseEnter:Connect(function()
-		_0x10_c8Dl4(_0x6AcECD3d, 0.12, { BackgroundColor3 = C.RowHover })
-		_0x10_c8Dl4(ucStroke, 0.12, { Color = C.Accent })
-		_0x10_c8Dl4(gearIcon, 0.12, { TextColor3 = C.Accent })
-	end)
-	_0x6AcECD3d.MouseLeave:Connect(function()
-		_0x10_c8Dl4(_0x6AcECD3d, 0.12, { BackgroundColor3 = C.Surface })
-		_0x10_c8Dl4(ucStroke, 0.12, { Color = C.Border })
-		_0x10_c8Dl4(gearIcon, 0.12, { TextColor3 = C.Text })
-	end)
 	_0x6AcECD3d.MouseButton1Click:Connect(function()
 		_0xd4IE098d(_0x6AcECD3d, C.Accent)
-		toggleSettingsDrawer()
+		setSettingsOpen(not settingsOverlay.Visible)
 	end)
 	spClose.MouseButton1Click:Connect(function()
-		toggleSettingsDrawer(false)
+		_0xd4IE098d(spClose, C.Danger)
+		setSettingsOpen(false)
 	end)
 	overlayCloseBtn.MouseButton1Click:Connect(function()
-		toggleSettingsDrawer(false)
-	end)
-
-	local currentWinW = _0xD2aF29ac
-	local currentWinH = _0xaF75616a
-	local MIN_W, MAX_W = 420, 920
-	local MIN_H, MAX_H = 290, 700
-	local collapsed = false
-
-	local resizeHandle = Instance.new(_0xD(70))
-	resizeHandle.Name = "ResizeHandle"
-	resizeHandle.Size = UDim2.new(0, 18, 0, 18)
-	resizeHandle.Position = UDim2.new(1, -18, 1, -18)
-	resizeHandle.BackgroundTransparency = 1
-	resizeHandle.Text = ""
-	resizeHandle.AutoButtonColor = false
-	resizeHandle.ZIndex = 25
-	resizeHandle.Parent = _0x34fFFEIO
-
-	local function syncResizeHandlePosition()
-		local wPos = window.AbsolutePosition
-		local wSize = window.AbsoluteSize
-		resizeHandle.Position = UDim2.new(0, wPos.X + wSize.X - 18, 0, wPos.Y + wSize.Y - 18)
-		resizeHandle.Visible = window.Visible and (not collapsed)
-	end
-
-	window:GetPropertyChangedSignal("AbsolutePosition"):Connect(syncResizeHandlePosition)
-	window:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncResizeHandlePosition)
-	window:GetPropertyChangedSignal("Visible"):Connect(syncResizeHandlePosition)
-
-	local resizing = false
-	local resizeStart = Vector2.zero
-	local startSize = Vector2.zero
-
-	resizeHandle.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 and not collapsed then
-			resizing = true
-			resizeStart = Vector2.new(input.Position.X, input.Position.Y)
-			startSize = Vector2.new(currentWinW, currentWinH)
-		end
+		setSettingsOpen(false)
 	end)
 
 	_0xS3.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			if resizing and not collapsed then
-				local dx = input.Position.X - resizeStart.X
-				local dy = input.Position.Y - resizeStart.Y
-				currentWinW = math.floor(math.clamp(startSize.X + dx, MIN_W, MAX_W) + 0.5)
-				currentWinH = math.floor(math.clamp(startSize.Y + dy, MIN_H, MAX_H) + 0.5)
-				window.Size = UDim2.new(0, currentWinW, 0, currentWinH)
-				syncResizeHandlePosition()
-			elseif draggingWheel then
+			if draggingWheel then
 				processWheelInput(input.Position)
 			elseif draggingVal then
 				processValInput(input.Position)
@@ -3936,71 +4223,95 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end)
 	_0xS3.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			resizing = false
 			draggingWheel = false
 			draggingVal = false
 		end
 	end)
 
+	local _0x374cF955 = false
+	local _0x70580B_5 = false
+	local _0x7d362dD2 = 0
+	local function _0x51aFD80b(minimized)
+		if _0x70580B_5 or _0x374cF955 == minimized then
+			return
+		end
+		_0x70580B_5 = true
+		_0x7d362dD2 += 1
+		local animId = _0x7d362dD2
+		_0x374cF955 = minimized
+		_0x779l749c.Text = minimized and "+" or "-"
+		if minimized then
+			setSettingsOpen(false)
+			for _, t in ipairs(tabs) do
+				t.page.Visible = false
+			end
+			_0xE4_1350E.ClipsDescendants = true
+			local tSize = _0x10_c8Dl4(window, 0.22, { Size = UDim2.new(0, _0xD2aF29ac, 0, _0xFO4l0d_a) })
+			_0x10_c8Dl4(shadow, 0.22, { ImageTransparency = 0.85 })
+			tSize.Completed:Connect(function()
+				if _0x7d362dD2 == animId and _0x374cF955 then
+					_0xE4_1350E.Visible = false
+				end
+				_0x70580B_5 = false
+			end)
+		else
+			_0xE4_1350E.Visible = true
+			_0xE4_1350E.ClipsDescendants = true
+			local tSize = _0x10_c8Dl4(window, 0.24, { Size = UDim2.new(0, _0xD2aF29ac, 0, _0xaF75616a) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			_0x10_c8Dl4(shadow, 0.24, { ImageTransparency = 0.5 })
+			tSize.Completed:Connect(function()
+				if _0x7d362dD2 == animId and not _0x374cF955 then
+					_0xE4_1350E.ClipsDescendants = false
+					if _0x1d22ed7l then
+						_0x1d22ed7l.page.Position = UDim2.new(0, 12, 0, 8)
+						_0x1d22ed7l.pageScale.Scale = 1
+						_0x1d22ed7l.page.Visible = true
+					end
+				end
+				_0x70580B_5 = false
+			end)
+		end
+	end
 	_0x779l749c.MouseButton1Click:Connect(function()
 		_0xd4IE098d(_0x779l749c, C.Accent)
-		collapsed = not collapsed
-		_0x779l749c.Text = collapsed and "+" or "-"
-		resizeHandle.Visible = not collapsed
-		_0x10_c8Dl4(window, 0.2, {
-			Size = UDim2.new(0, currentWinW, 0, collapsed and _0xFO4l0d_a or currentWinH)
-		})
+		_0x51aFD80b(not _0x374cF955)
 	end)
 	_0xl0D_BFef.MouseButton1Click:Connect(function()
 		_0xd4IE098d(_0xl0D_BFef, C.Danger)
-		_0xR()
-		_0xl107ElEf.destroy()
-		_0x10_c8Dl4(window, 0.16, {
-			Position = UDim2.new(window.Position.X.Scale, window.Position.X.Offset, window.Position.Y.Scale, window.Position.Y.Offset + 12),
-			BackgroundTransparency = 1
-		})
-		task.delay(0.18, function()
-			_0x34fFFEIO:Destroy()
+		hideHeadNick = false
+		applyNickVisibility(player.Character)
+		_0xPurge(_0x34fFFEIO, player, function()
+			_0xl107ElEf.destroy()
 		end)
 	end)
 	_0xS3.InputBegan:Connect(function(input, processed)
-		if processed then
-			return
-		end
+		if processed then return end
 		if input.KeyCode == Enum.KeyCode.RightShift then
 			local _, ok = _0xV()
-			if _0x34fFFEIO.Parent and ok then
-				window.Visible = not window.Visible
-				syncResizeHandlePosition()
-			end
-		elseif input.KeyCode == Enum.KeyCode.F then
-			if window.Visible and not collapsed and _0x1d22ed7l and _0x1d22ed7l.searchBox then
-				_0x1d22ed7l.searchBox:CaptureFocus()
+			if not ok then return end
+			if not window.Visible then
+				window.Visible = true
+				_0x10_c8Dl4(window, 0.16, { GroupTransparency = 0 })
+			else
+				_0x51aFD80b(not _0x374cF955)
 			end
 		end
 	end)
+	_0xa7B5FE20(true)
 	_0x8eb41_7a("")
 	renderAvailableCapes("")
 	_0x121alf_E("")
 	_0x7eIbb_55()
 	_0xBC2OOb_0()
-	_0xa7B5FE20(true)
+	window.Position = UDim2.new(0.5, -_0xD2aF29ac / 2, 0.5, -_0xaF75616a / 2 + 12)
+	window.Visible = true
 	_0x0CFA85O9(_0x34fFFEIO, C, function()
-		local _, ok = _0xV()
-		if not ok then return end
-		window.Visible = true
-		window.Position = UDim2.new(0.5, -currentWinW / 2, 0.5, -currentWinH / 2 + 10)
-		local openTween = _0x10_c8Dl4(window, 0.22, {
-			Position = UDim2.new(0.5, -currentWinW / 2, 0.5, -currentWinH / 2)
+		if not _0x34fFFEIO or not _0x34fFFEIO.Parent then
+			return
+		end
+		_0x10_c8Dl4(window, 0.22, {
+			Position = UDim2.new(0.5, -_0xD2aF29ac / 2, 0.5, -_0xaF75616a / 2)
 		})
-		openTween.Completed:Connect(syncResizeHandlePosition)
-		syncResizeHandlePosition()
 	end)
 end
-local _0xa1aBCcaa = {}
-function _0xa1aBCcaa._0xAC00lC05()
-	_0xBoot(function(m)
-		_0xLaunchUI(m)
-	end)
-end
-_0xa1aBCcaa._0xAC00lC05()
+_0xBoot(_0xLaunchUI)
