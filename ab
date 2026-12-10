@@ -3091,13 +3091,26 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			return false, "Failed to load avatar"
 		end
 
-		-- тело не трогаем, меняем только аксессуары
-		local classes = { Accessory = true }
+		-- части тела не заменяем: только аксессуары, одежда, цвета и лицо
+		local classes = { Accessory = true, Shirt = true, Pants = true, ShirtGraphic = true, BodyColors = true }
 		for _, obj in ipairs(char:GetChildren()) do
 			if classes[obj.ClassName] then obj:Destroy() end
 		end
 
-		-- аксессуары
+		for _, src in ipairs(model:GetChildren()) do
+			local part = src:IsA("BasePart") and char:FindFirstChild(src.Name)
+			if part then part.Color = src.Color end
+		end
+		local head, srcHead = char:FindFirstChild("Head"), model:FindFirstChild("Head")
+		local face = srcHead and srcHead:FindFirstChildOfClass("Decal")
+		if head and face then
+			for _, c in ipairs(head:GetChildren()) do
+				if c:IsA("Decal") then c:Destroy() end
+			end
+			face:Clone().Parent = head
+		end
+
+		-- аксессуары и одежда
 		for _, obj in ipairs(model:GetChildren()) do
 			if obj:IsA("Accessory") then
 				local handle = obj:FindFirstChild("Handle")
