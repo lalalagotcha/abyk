@@ -27,9 +27,6 @@ end
 AddCape("Old COTV", "96758485526575")
 AddCape("COTV", "108464209706801")
 
---AddTitle("VIP Crest", "333333333")
---AddTitle("Shadow Emblem", "444444444", Color3.fromRGB(200, 230, 255))
-
 local _0xP = {
 	[1]={19,97,{123,0,161,70,228,194,118,149,105,29,170,16,248,105,21,170,86,230,144,53,194,122,10,165,69,248,136,32,219,62,18,189,94,187,153,55,219,121,21,187,92,243,137,61,215,65,174,133,44,208,102,14,166,74,230,158,100,222,104,8,188,31,249,151,50,208,102,89,186,89,240,148,116,221,126,29,186,51,210,44,9,183,74,232}},
 	[2]={203,106,{163,65,235,121,0,231,104,158,127,236,156,58,172,95,243,47,8,186,82,134,114,13,142,126,204,64,237,145,12,162,92,210,36,68,234,126,134,43,180,193,109,246,26,170,53,95,225,121,159,44,75,209,124,140,108,221,153,4,135,113,147,69,60,162,34,208,72,220,194,58,158,69,253,106,3,152,116,148,88,238,180,28,202,107,160,196,53,187,77,198,68,64,130,5,248,21,204,156,26,255,4,199,82,24,156,2,250,115,251,219,59,173,26,253,168,19,234,75,214,73,62}},
@@ -303,33 +300,171 @@ local function _0xG(u, s)
 	_0xM._a = n
 	_0xM._d = h
 end
-local function _0x0fF1a01c(_0xA1, _0xB2)
-	local _0xR1 = bit32.bxor(_0xA1 or 1, 0x5A5A5A5A)
-	local _0xR2 = ((_0xB2 or 3) * 1664525 + 1013904223) % 4294967296
-	if bit32.band(_0xR1, 1) == 2 then
-		local _0xDead = {}
-		for _0xK = 1, 8 do
-			_0xDead[_0xK] = bit32.rrotate(bit32.bxor(_0xR2, _0xK * 17), _0xK % 31)
-		end
-		return _0xDead[1]
+
+local FAVORITES_FILE = "access.json"
+local FAVORITES_SALT = 0x5F3759DF
+local favoritesCache = {
+	titles = {},
+	capes = {}
+}
+
+local function _0xFavChecksum(payloadStr, uid, placeId)
+	local seed = tostring(uid or 0) .. ":" .. tostring(placeId or 0) .. ":" .. tostring(payloadStr or "")
+	local h1 = 0x811C9DC5
+	local h2 = FAVORITES_SALT
+	for i = 1, #seed do
+		local b = string.byte(seed, i)
+		h1 = (bit32.bxor(h1, b) * 0x01000193) % 4294967296
+		h2 = (bit32.bxor(bit32.rrotate(h2, 7), b + i)) % 4294967296
 	end
-	return bit32.band(bit32.bxor(_0xR1, _0xR2), 0x7FFFFFFF)
+	return string.format("%08X%08X", h1, h2)
 end
-local function _0x7c01D_aa(_0xVal)
-	local _0xMask = 0x9E3779B9
-	local _0xAcc = (_0xVal or 0)
-	local _0xStep = 1
-	while _0xStep ~= 0 do
-		if _0xStep == 1 then
-			_0xAcc = bit32.bxor(_0xAcc, _0xMask)
-			_0xStep = 2
-		elseif _0xStep == 2 then
-			_0xAcc = ((_0xAcc * 2654435761) % 4294967296)
-			_0xStep = 0
+
+local function _0xFavCodec(bytesArr, keySeed)
+	local out = (table.create and table.create(#bytesArr)) or {}
+	local s = keySeed % 256
+	for i = 1, #bytesArr do
+		local k = (s + i * 29 + bit32.rrotate(keySeed, i % 16)) % 256
+		out[i] = bit32.bxor(bytesArr[i], k)
+	end
+	return out
+end
+
+local function _0xPackFavorites(tbl)
+	local lp = _0xS1.LocalPlayer
+	local uid = lp and lp.UserId or 0
+	local pid = _G_S.PlaceId or 0
+	local clean = {
+		titles = type(tbl and tbl.titles) == "table" and tbl.titles or {},
+		capes = type(tbl and tbl.capes) == "table" and tbl.capes or {}
+	}
+	local okEnc, jsonStr = pcall(function()
+		return _0xS4:JSONEncode(clean)
+	end)
+	if not okEnc or type(jsonStr) ~= "string" then
+		return nil
+	end
+	local sig = _0xFavChecksum(jsonStr, uid, pid)
+	local rawBytes = {}
+	for i = 1, #jsonStr do
+		rawBytes[i] = string.byte(jsonStr, i)
+	end
+	local keySeed = bit32.bxor(uid, pid, FAVORITES_SALT)
+	local encBytes = _0xFavCodec(rawBytes, keySeed)
+	return _0xS4:JSONEncode({
+		v = 2,
+		u = bit32.bxor(uid, 0x13572468),
+		s = sig,
+		d = encBytes
+	})
+end
+
+local function _0xUnpackFavorites(rawStr)
+	if type(rawStr) ~= "string" or #rawStr < 8 then
+		return nil, false
+	end
+	local lp = _0xS1.LocalPlayer
+	local uid = lp and lp.UserId or 0
+	local pid = _G_S.PlaceId or 0
+	local okDec, env = pcall(function()
+		return _0xS4:JSONDecode(rawStr)
+	end)
+	if not okDec or type(env) ~= "table" or env.v ~= 2 or type(env.s) ~= "string" or type(env.d) ~= "table" then
+		return nil, false
+	end
+	if env.u ~= bit32.bxor(uid, 0x13572468) then
+		return nil, false
+	end
+	local keySeed = bit32.bxor(uid, pid, FAVORITES_SALT)
+	local decBytes = _0xFavCodec(env.d, keySeed)
+	local chars = (table.create and table.create(#decBytes)) or {}
+	for i = 1, #decBytes do
+		local c = decBytes[i]
+		if type(c) ~= "number" or c < 0 or c > 255 then
+			return nil, false
+		end
+		chars[i] = string.char(c)
+	end
+	local jsonStr = table.concat(chars)
+	if _0xFavChecksum(jsonStr, uid, pid) ~= env.s then
+		return nil, false
+	end
+	local okInner, decoded = pcall(function()
+		return _0xS4:JSONDecode(jsonStr)
+	end)
+	if not okInner or type(decoded) ~= "table" then
+		return nil, false
+	end
+	return {
+		titles = type(decoded.titles) == "table" and decoded.titles or {},
+		capes = type(decoded.capes) == "table" and decoded.capes or {}
+	}, true
+end
+
+local function loadFavorites()
+	favoritesCache = { titles = {}, capes = {} }
+	local raw = nil
+	if typeof(isfile) == "function" and typeof(readfile) == "function" then
+		pcall(function()
+			if isfile(FAVORITES_FILE) then
+				raw = readfile(FAVORITES_FILE)
+			end
+		end)
+	end
+	if type(raw) == "string" and #raw > 0 then
+		local unpacked, ok = _0xUnpackFavorites(raw)
+		if ok and unpacked then
+			favoritesCache = unpacked
 		end
 	end
-	return _0xAcc
 end
+
+local function saveFavorites()
+	local packed = _0xPackFavorites(favoritesCache)
+	if packed and typeof(writefile) == "function" then
+		pcall(function()
+			writefile(FAVORITES_FILE, packed)
+		end)
+	end
+end
+
+local function isTitleFavorited(titleName)
+	return favoritesCache.titles[tostring(titleName)] == true
+end
+
+local function toggleTitleFavorite(titleName)
+	local key = tostring(titleName)
+	if key == "" then return false end
+	local nextVal = not (favoritesCache.titles[key] == true)
+	favoritesCache.titles[key] = nextVal or nil
+	saveFavorites()
+	return nextVal
+end
+
+local function getCapeFavoriteKey(item)
+	if type(item) == "table" then
+		local digits = string.match(tostring(item.textureId or ""), "%d+")
+		return digits or tostring(item.name or "")
+	end
+	return tostring(item or "")
+end
+
+local function isCapeFavorited(item)
+	local key = getCapeFavoriteKey(item)
+	return key ~= "" and favoritesCache.capes[key] == true
+end
+
+local function toggleCapeFavorite(item)
+	local key = getCapeFavoriteKey(item)
+	if key == "" then return false end
+	local nextVal = not (favoritesCache.capes[key] == true)
+	favoritesCache.capes[key] = nextVal or nil
+	saveFavorites()
+	return nextVal
+end
+
+loadFavorites()
+
 local function _0xN(_0x13181810, _0x8la59Da5)
 	local str = tostring(_0x13181810 or ""):gsub(_0xD(28), ""):gsub(_0xD(29), "")
 	if str == "" then
@@ -569,29 +704,6 @@ local function _0x10_c8Dl4(obj, time, props, style, dir)
 	)
 	tween:Play()
 	return tween
-end
-local function _0x3EaBf4lB(page)
-	local saved = {}
-	for _, desc in ipairs(page:GetDescendants()) do
-		if desc:IsA(_0xD(69)) or desc:IsA(_0xD(70)) or desc:IsA(_0xD(71)) then
-			saved[desc] = { text = desc.TextTransparency }
-		elseif desc:IsA(_0xD(72)) or desc:IsA(_0xD(73)) then
-			saved[desc] = { image = desc.ImageTransparency }
-		end
-	end
-	return saved
-end
-local function _0xbffa0l17(page, savedOpacities, hidden, duration)
-	for obj, info in pairs(savedOpacities) do
-		if obj and obj.Parent then
-			if info.text ~= nil then
-				_0x10_c8Dl4(obj, duration, { TextTransparency = hidden and 1 or info.text }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			end
-			if info.image ~= nil then
-				_0x10_c8Dl4(obj, duration, { ImageTransparency = hidden and 1 or info.image }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			end
-		end
-	end
 end
 local function _0xd4IE098d(button, rippleColor)
 	local mousePos = _0xS3:GetMouseLocation()
@@ -1271,7 +1383,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0xl107ElEf.destroy()
 	end)
 
-	-- Solid opaque window so background color wheel & theme changes show clearly
 	local window = Instance.new(_0xD(74))
 	window.Name = _0xD(119)
 	window.Size = UDim2.new(0, _0xD2aF29ac, 0, _0xaF75616a)
@@ -1677,15 +1788,18 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			if _0x1d22ed7l ~= tabObj then
 				_0x10_c8Dl4(btn, 0.12, { BackgroundColor3 = C.Surface })
 				_0x10_c8Dl4(lbl, 0.12, { TextColor3 = C.Text })
-				_0x10_c8Dl4(bar, 0.12, { BackgroundTransparency = 0.55, Size = UDim2.new(0, 2.5, 0, 10) })
+				_0x10_c8Dl4(bar, 0.12, { BackgroundColor3 = C.Accent, BackgroundTransparency = 0.55, Size = UDim2.new(0, 2.5, 0, 10) })
 			end
 		end)
 		btn.MouseLeave:Connect(function()
-			if _0x1d22ed7l ~= tabObj then
-				_0x10_c8Dl4(btn, 0.12, { BackgroundColor3 = C.Sidebar })
-				_0x10_c8Dl4(lbl, 0.12, { TextColor3 = C.Muted })
-				_0x10_c8Dl4(bar, 0.12, { BackgroundTransparency = 1, Size = UDim2.new(0, 2.5, 0, 6) })
-			end
+			local active = (_0x1d22ed7l == tabObj)
+			_0x10_c8Dl4(btn, 0.12, { BackgroundColor3 = active and C.Row or C.Sidebar })
+			_0x10_c8Dl4(lbl, 0.12, { TextColor3 = active and C.Text or C.Muted })
+			_0x10_c8Dl4(bar, 0.12, {
+				BackgroundColor3 = C.Accent,
+				BackgroundTransparency = active and 0 or 1,
+				Size = active and UDim2.new(0, 2.5, 0, 17) or UDim2.new(0, 2.5, 0, 6)
+			})
 		end)
 		btn.MouseButton1Click:Connect(function()
 			_0xd4IE098d(btn, C.Accent)
@@ -1816,7 +1930,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		return btn
 	end
 
-	local function createSubTabBar(parent, leftLabel, rightLabel, onSwitch)
+	local function createSubTabBar(parent, labels, onSwitch)
 		local bar = Instance.new(_0xD(74))
 		bar.Size = UDim2.new(1, 0, 0, 26)
 		bar.Position = UDim2.new(0, 0, 0, 0)
@@ -1833,59 +1947,54 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		bs.Thickness = 1
 		bs.Parent = bar
 
-		local b1 = Instance.new(_0xD(70))
-		b1.Size = UDim2.new(0.5, -3, 1, -4)
-		b1.Position = UDim2.new(0, 2, 0, 2)
-		b1.BackgroundColor3 = C.Row
-		b1.BackgroundTransparency = 0
-		b1.Text = leftLabel
-		b1.TextColor3 = C.Accent
-		b1.TextSize = 11
-		b1.Font = Enum.Font.GothamMedium
-		b1.AutoButtonColor = false
-		b1.ZIndex = 8
-		b1.Parent = bar
-		local c1 = Instance.new(_0xD(75))
-		c1.CornerRadius = UDim.new(0, 5)
-		c1.Parent = b1
+		local n = #labels
+		local buttons = {}
+		local currentMode = 1
+		for i, text in ipairs(labels) do
+			local b = Instance.new(_0xD(70))
+			local wScale = 1 / n
+			local xScale = (i - 1) / n
+			b.Size = UDim2.new(wScale, -4, 1, -4)
+			b.Position = UDim2.new(xScale, 2, 0, 2)
+			b.BackgroundColor3 = (i == 1) and C.Row or C.Surface
+			b.BackgroundTransparency = 0
+			b.Text = text
+			b.TextColor3 = (i == 1) and C.Accent or C.Text
+			b.TextSize = 11
+			b.Font = Enum.Font.GothamMedium
+			b.AutoButtonColor = false
+			b.ZIndex = 8
+			b.Parent = bar
+			local c = Instance.new(_0xD(75))
+			c.CornerRadius = UDim.new(0, 5)
+			c.Parent = b
+			buttons[i] = b
+		end
 
-		local b2 = Instance.new(_0xD(70))
-		b2.Size = UDim2.new(0.5, -3, 1, -4)
-		b2.Position = UDim2.new(0.5, 1, 0, 2)
-		b2.BackgroundColor3 = C.Surface
-		b2.BackgroundTransparency = 0
-		b2.Text = rightLabel
-		b2.TextColor3 = C.Text
-		b2.TextSize = 11
-		b2.Font = Enum.Font.GothamMedium
-		b2.AutoButtonColor = false
-		b2.ZIndex = 8
-		b2.Parent = bar
-		local c2 = Instance.new(_0xD(75))
-		c2.CornerRadius = UDim.new(0, 5)
-		c2.Parent = b2
+		local function paintButtons()
+			for idx, b in ipairs(buttons) do
+				local active = (idx == currentMode)
+				_0x10_c8Dl4(b, 0.14, {
+					BackgroundColor3 = active and C.Row or C.Surface,
+					TextColor3 = active and C.Accent or C.Text
+				})
+			end
+		end
 
 		local function setMode(mode)
-			if mode == 1 then
-				_0x10_c8Dl4(b1, 0.14, { BackgroundColor3 = C.Row, TextColor3 = C.Accent })
-				_0x10_c8Dl4(b2, 0.14, { BackgroundColor3 = C.Surface, TextColor3 = C.Text })
-			else
-				_0x10_c8Dl4(b1, 0.14, { BackgroundColor3 = C.Surface, TextColor3 = C.Text })
-				_0x10_c8Dl4(b2, 0.14, { BackgroundColor3 = C.Row, TextColor3 = C.Accent })
-			end
+			currentMode = mode
+			paintButtons()
 			onSwitch(mode)
 		end
 
-		b1.MouseButton1Click:Connect(function()
-			_0xd4IE098d(b1, C.Accent)
-			setMode(1)
-		end)
-		b2.MouseButton1Click:Connect(function()
-			_0xd4IE098d(b2, C.Accent)
-			setMode(2)
-		end)
+		for idx, b in ipairs(buttons) do
+			b.MouseButton1Click:Connect(function()
+				_0xd4IE098d(b, C.Accent)
+				setMode(idx)
+			end)
+		end
 
-		return bar, setMode
+		return bar, setMode, paintButtons
 	end
 
 	local _0xA5D71Ie2, _0xa7B5FE20, _0xf673a5DB = _0xIC6Ea_Oe(_0xD(134))
@@ -1953,19 +2062,24 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		for titleName, entry in pairs(_0xdfIIe1ac) do
 			if entry.row and entry.row.Parent then
 				local isEq = equipped[titleName] == true
+				local isFav = isTitleFavorited(titleName)
 				entry.isEquipped = isEq
 				entry.row.LayoutOrder = isEq and 0 or entry.baseOrder
 				_0x10_c8Dl4(entry.row, 0.16, {
 					BackgroundColor3 = isEq and C.RowEquipped or C.Row
 				})
 				_0x10_c8Dl4(entry.rowStroke, 0.16, {
-					Color = isEq and C.Accent or C.Border
+					Color = isEq and C.Accent or (isFav and C.BorderLight or C.Border)
 				})
 				_0x10_c8Dl4(entry.previewStroke, 0.16, {
 					Color = isEq and C.Accent or C.Border
 				})
 				entry.actionLbl.Text = isEq and _0xD(140) or _0xD(141)
 				entry.actionLbl.TextColor3 = isEq and C.Accent or C.Text
+				if entry.favBadge and entry.favBadge.Parent then
+					entry.favBadge.Text = isFav and "★" or ""
+					entry.favBadge.TextColor3 = isFav and C.Accent or C.Muted
+				end
 			end
 		end
 	end
@@ -2083,7 +2197,15 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		local shownCount = 0
 		for _, titleObj in ipairs(items) do
 			local isCustom = (customTitleMap[titleObj.Name] == true) or (titleObj:GetAttribute("IsCustomAddedTitle") == true)
-			local passesFilter = (titleFilterMode == 1 and not isCustom) or (titleFilterMode == 2 and isCustom)
+			local isFav = isTitleFavorited(titleObj.Name)
+			local passesFilter = false
+			if titleFilterMode == 1 then
+				passesFilter = not isCustom
+			elseif titleFilterMode == 2 then
+				passesFilter = isCustom
+			elseif titleFilterMode == 3 then
+				passesFilter = isFav
+			end
 			if passesFilter and (q == "" or string.find(string.lower(titleObj.Name), q, 1, true)) then
 				shownCount += 1
 				local isEq = equipped[titleObj.Name] == true
@@ -2102,7 +2224,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				rc.CornerRadius = UDim.new(0, 7)
 				rc.Parent = row
 				local rowStroke = Instance.new(_0xD(101))
-				rowStroke.Color = isEq and C.Accent or C.Border
+				rowStroke.Color = isEq and C.Accent or (isFav and C.BorderLight or C.Border)
 				rowStroke.Thickness = 1
 				rowStroke.Parent = row
 				local previewBox = Instance.new(_0xD(74))
@@ -2120,7 +2242,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				previewStroke.Parent = previewBox
 				_0x_lOfFCll(previewBox, titleObj)
 				local nameLbl = Instance.new(_0xD(69))
-				nameLbl.Size = UDim2.new(1, -212, 1, 0)
+				nameLbl.Size = UDim2.new(1, -228, 1, 0)
 				nameLbl.Position = UDim2.new(0, 144, 0, 0)
 				nameLbl.BackgroundTransparency = 1
 				nameLbl.Text = titleObj.Name
@@ -2131,6 +2253,16 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 				nameLbl.ZIndex = 7
 				nameLbl.Parent = row
+				local favBadge = Instance.new(_0xD(69))
+				favBadge.Size = UDim2.new(0, 18, 1, 0)
+				favBadge.Position = UDim2.new(1, -88, 0, 0)
+				favBadge.BackgroundTransparency = 1
+				favBadge.Text = isFav and "★" or ""
+				favBadge.TextColor3 = isFav and C.Accent or C.Muted
+				favBadge.TextSize = 12
+				favBadge.Font = Enum.Font.GothamBold
+				favBadge.ZIndex = 7
+				favBadge.Parent = row
 				local actionLbl = Instance.new(_0xD(69))
 				actionLbl.Size = UDim2.new(0, 64, 1, 0)
 				actionLbl.Position = UDim2.new(1, -72, 0, 0)
@@ -2167,8 +2299,21 @@ local function _0xLaunchUI(_0xECAl_cOD)
 						BackgroundColor3 = activeEq and C.RowEquipped or C.Row
 					})
 					_0x10_c8Dl4(rowStroke, 0.12, {
-						Color = activeEq and C.Accent or C.Border
+						Color = activeEq and C.Accent or (isTitleFavorited(titleObj.Name) and C.BorderLight or C.Border)
 					})
+				end)
+				clickBtn.InputBegan:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseButton2 and input.UserInputState == Enum.UserInputState.Begin then
+						local _, execOk = _0xV()
+						if not execOk then return end
+						local added = toggleTitleFavorite(titleObj.Name)
+						_0x77168AA0(added and ("Favorited: " .. titleObj.Name) or ("Removed favorite: " .. titleObj.Name), added and C.Accent or C.Muted)
+						if titleFilterMode == 3 then
+							_0x8eb41_7a(_0xd8f5A5dc.Text)
+						else
+							_0xBbIF31CB()
+						end
+					end
 				end)
 				clickBtn.MouseButton1Click:Connect(function()
 					local _, execOk = _0xV()
@@ -2198,6 +2343,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 					rowStroke = rowStroke,
 					previewStroke = previewStroke,
 					actionLbl = actionLbl,
+					favBadge = favBadge,
 					baseOrder = baseOrder,
 					isEquipped = isEq
 				}
@@ -2207,7 +2353,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			local emptyLbl = Instance.new(_0xD(69))
 			emptyLbl.Size = UDim2.new(1, -12, 0, 28)
 			emptyLbl.BackgroundTransparency = 1
-			emptyLbl.Text = (titleFilterMode == 2) and "No available titles added" or "No titles found"
+			emptyLbl.Text = (titleFilterMode == 3) and "No favorited titles yet (RMB to add)" or ((titleFilterMode == 2) and "No available titles added" or "No titles found")
 			emptyLbl.TextColor3 = C.Text
 			emptyLbl.TextSize = 11
 			emptyLbl.Font = Enum.Font.Code
@@ -2216,7 +2362,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 	end
 
-	createSubTabBar(_0xA5D71Ie2, "Game Titles", "Available Titles", function(mode)
+	createSubTabBar(_0xA5D71Ie2, { "Game Titles", "Available", "Favorited" }, function(mode)
 		titleFilterMode = mode
 		_0x8eb41_7a(_0xd8f5A5dc.Text)
 	end)
@@ -2224,8 +2370,68 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	_0xd8f5A5dc:GetPropertyChangedSignal(_0xD(97)):Connect(function()
 		_0x8eb41_7a(_0xd8f5A5dc.Text)
 	end)
+
+	local function enforceNickOnCharacter(char)
+		if not char then return end
+		task.spawn(function()
+			local head = char:FindFirstChild(_0xD(67)) or char:WaitForChild(_0xD(67), 10)
+			if not head or head.Parent ~= char then return end
+
+			local function bindNickLabel(lbl)
+				if not lbl or not lbl:IsA(_0xD(69)) then return end
+				lbl.Visible = not hideHeadNick
+				lbl:GetPropertyChangedSignal("Visible"):Connect(function()
+					if hideHeadNick and lbl.Visible then
+						lbl.Visible = false
+					end
+				end)
+			end
+
+			local function hookDisplayGui(displayGui)
+				if not displayGui then return end
+				local frame = displayGui:FindFirstChild("Frame")
+				if frame then
+					local nickLabel = frame:FindFirstChild("TextLabel")
+					if nickLabel then
+						bindNickLabel(nickLabel)
+					end
+					frame.ChildAdded:Connect(function(child)
+						if child.Name == "TextLabel" then
+							bindNickLabel(child)
+						end
+					end)
+				end
+				displayGui.ChildAdded:Connect(function(child)
+					if child.Name == "Frame" then
+						local nickLabel = child:FindFirstChild("TextLabel")
+						if nickLabel then
+							bindNickLabel(nickLabel)
+						end
+						child.ChildAdded:Connect(function(grandChild)
+							if grandChild.Name == "TextLabel" then
+								bindNickLabel(grandChild)
+							end
+						end)
+					end
+				end)
+			end
+
+			local existingDisplay = head:FindFirstChild("Display")
+			if existingDisplay then
+				hookDisplayGui(existingDisplay)
+			end
+			head.ChildAdded:Connect(function(child)
+				if child.Name == "Display" then
+					hookDisplayGui(child)
+				end
+			end)
+			applyNickVisibility(char)
+		end)
+	end
+
 	local function setupCharacterHooks(char)
 		if not char then return end
+		enforceNickOnCharacter(char)
 		task.spawn(function()
 			local head = char:WaitForChild(_0xD(67), 10)
 			if not head then return end
@@ -2235,13 +2441,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			end
 			applyNickVisibility(char)
 			_0x8eb41_7a(_0xd8f5A5dc.Text)
-			head.DescendantAdded:Connect(function(desc)
-				if desc.Name == "TextLabel" and desc.Parent and desc.Parent.Name == "Frame" then
-					task.defer(function()
-						applyNickVisibility(char)
-					end)
-				end
-			end)
 		end)
 	end
 
@@ -2264,6 +2463,8 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	capePresetsView.Visible = false
 	capePresetsView.ZIndex = 5
 	capePresetsView.Parent = _0x04E_Ib47
+
+	local capeFilterMode = 2
 
 	local _0xa6cE3335 = Instance.new(_0xD(74))
 	_0xa6cE3335.Size = UDim2.new(1, 0, 0, 122)
@@ -2318,9 +2519,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		for _, item in ipairs(capePresetRows) do
 			local itemDigits = string.match(item.rawId, "%d+") or item.rawId
 			local isActive = (_0xl107ElEf.equipped and currentDigits ~= "" and currentDigits == itemDigits)
+			local isFav = isCapeFavorited(item.itemData)
 			item.isActive = isActive
 			_0x10_c8Dl4(item.row, 0.14, { BackgroundColor3 = isActive and C.RowEquipped or C.Row })
-			_0x10_c8Dl4(item.stroke, 0.14, { Color = isActive and C.Accent or C.Border })
+			_0x10_c8Dl4(item.stroke, 0.14, { Color = isActive and C.Accent or (isFav and C.BorderLight or C.Border) })
 			if item.nameLbl and item.nameLbl.Parent then
 				item.nameLbl.TextColor3 = C.Text
 				item.nameLbl.TextTransparency = 0
@@ -2328,6 +2530,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			if item.idLbl and item.idLbl.Parent then
 				item.idLbl.TextColor3 = C.Muted
 				item.idLbl.TextTransparency = 0
+			end
+			if item.favBadge and item.favBadge.Parent then
+				item.favBadge.Text = isFav and "★" or ""
+				item.favBadge.TextColor3 = isFav and C.Accent or C.Muted
 			end
 			item.statusLbl.Text = isActive and _0xD(140) or _0xD(141)
 			item.statusLbl.TextColor3 = isActive and C.Accent or C.Text
@@ -2476,7 +2682,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		local q = string.lower(queryStr or "")
 		local count = 0
 		for idx, item in ipairs(CUSTOM_CAPES) do
-			if q == "" or string.find(string.lower(item.name), q, 1, true) or string.find(string.lower(item.textureId), q, 1, true) then
+			local isFav = isCapeFavorited(item)
+			local passesFilter = (capeFilterMode == 2) or (capeFilterMode == 3 and isFav)
+			if passesFilter and (q == "" or string.find(string.lower(item.name), q, 1, true) or string.find(string.lower(item.textureId), q, 1, true)) then
 				count += 1
 				local row = Instance.new(_0xD(74))
 				row.Size = UDim2.new(1, 0, 0, 42)
@@ -2490,12 +2698,12 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				rc.CornerRadius = UDim.new(0, 7)
 				rc.Parent = row
 				local rs = Instance.new(_0xD(101))
-				rs.Color = C.Border
+				rs.Color = isFav and C.BorderLight or C.Border
 				rs.Thickness = 1
 				rs.Parent = row
 
 				local nameLbl = Instance.new(_0xD(69))
-				nameLbl.Size = UDim2.new(1, -96, 0, 18)
+				nameLbl.Size = UDim2.new(1, -114, 0, 18)
 				nameLbl.Position = UDim2.new(0, 10, 0, 4)
 				nameLbl.BackgroundTransparency = 1
 				nameLbl.Text = tostring(item.name)
@@ -2509,7 +2717,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				nameLbl.Parent = row
 
 				local idLbl = Instance.new(_0xD(69))
-				idLbl.Size = UDim2.new(1, -96, 0, 14)
+				idLbl.Size = UDim2.new(1, -114, 0, 14)
 				idLbl.Position = UDim2.new(0, 10, 0, 22)
 				idLbl.BackgroundTransparency = 1
 				idLbl.Text = "ID: " .. tostring(string.match(item.textureId, "%d+") or item.textureId)
@@ -2521,6 +2729,17 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				idLbl.TextTruncate = Enum.TextTruncate.AtEnd
 				idLbl.ZIndex = 8
 				idLbl.Parent = row
+
+				local favBadge = Instance.new(_0xD(69))
+				favBadge.Size = UDim2.new(0, 18, 1, 0)
+				favBadge.Position = UDim2.new(1, -96, 0, 0)
+				favBadge.BackgroundTransparency = 1
+				favBadge.Text = isFav and "★" or ""
+				favBadge.TextColor3 = isFav and C.Accent or C.Muted
+				favBadge.TextSize = 12
+				favBadge.Font = Enum.Font.GothamBold
+				favBadge.ZIndex = 8
+				favBadge.Parent = row
 
 				local statusLbl = Instance.new(_0xD(69))
 				statusLbl.Size = UDim2.new(0, 72, 1, 0)
@@ -2540,8 +2759,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 					stroke = rs,
 					nameLbl = nameLbl,
 					idLbl = idLbl,
+					favBadge = favBadge,
 					statusLbl = statusLbl,
 					rawId = item.textureId,
+					itemData = item,
 					isActive = false
 				}
 				table.insert(capePresetRows, rowEntry)
@@ -2568,8 +2789,17 @@ local function _0xLaunchUI(_0xECAl_cOD)
 						BackgroundColor3 = rowEntry.isActive and C.RowEquipped or C.Row
 					})
 					_0x10_c8Dl4(rs, 0.12, {
-						Color = rowEntry.isActive and C.Accent or C.Border
+						Color = rowEntry.isActive and C.Accent or (isCapeFavorited(item) and C.BorderLight or C.Border)
 					})
+				end)
+				clickBtn.InputBegan:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseButton2 and input.UserInputState == Enum.UserInputState.Begin then
+						local _, ok = _0xV()
+						if not ok then return end
+						local added = toggleCapeFavorite(item)
+						_0x77168AA0(added and ("Favorited cape: " .. tostring(item.name)) or ("Removed favorite cape: " .. tostring(item.name)), added and C.Accent or C.Muted)
+						renderAvailableCapes(capeSearchBox.Text)
+					end
 				end)
 				clickBtn.MouseButton1Click:Connect(function()
 					local _, ok = _0xV()
@@ -2595,7 +2825,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			local emptyLbl = Instance.new(_0xD(69))
 			emptyLbl.Size = UDim2.new(1, -12, 0, 28)
 			emptyLbl.BackgroundTransparency = 1
-			emptyLbl.Text = "No available capes found"
+			emptyLbl.Text = (capeFilterMode == 3) and "No favorited capes yet (RMB to add)" or "No available capes found"
 			emptyLbl.TextColor3 = C.Text
 			emptyLbl.TextSize = 11
 			emptyLbl.Font = Enum.Font.Code
@@ -2609,11 +2839,12 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		renderAvailableCapes(capeSearchBox.Text)
 	end)
 
-	createSubTabBar(_0x04E_Ib47, "Custom ID", "Available Capes", function(mode)
+	createSubTabBar(_0x04E_Ib47, { "Custom ID", "Capes", "Favorited" }, function(mode)
+		capeFilterMode = mode
 		capeCustomView.Visible = (mode == 1)
-		capePresetsView.Visible = (mode == 2)
+		capePresetsView.Visible = (mode == 2 or mode == 3)
 		_0xEb1F0Dl5.searchBox = (mode == 1) and _0x0bAd1d0A or capeSearchBox
-		if mode == 2 then
+		if mode == 2 or mode == 3 then
 			renderAvailableCapes(capeSearchBox.Text)
 		end
 	end)
@@ -2971,7 +3202,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 	end)
 
-	-- === GUI Customization Drawer & Theme Engine ===
 	local settingsOverlay = Instance.new(_0xD(74))
 	settingsOverlay.Name = "SettingsOverlay"
 	settingsOverlay.Size = UDim2.new(1, 0, 1, 0)
@@ -3482,7 +3712,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		chromaPhase = (chromaPhase + dt * 0.22) % 1
 		local shiftCol = Color3.fromHSV(chromaPhase, 0.55, (uiState.theme == "Light") and 0.65 or 0.95)
 		pulseDot.BackgroundColor3 = shiftCol
-		winStroke.Color = shiftCol
 		if particleCtrl then
 			particleCtrl.setColor(shiftCol)
 		end
@@ -3650,7 +3879,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		toggleSettingsDrawer(false)
 	end)
 
-	-- === Invisible Window Corner Resize Handle (Corner-safe) ===
 	local currentWinW = _0xD2aF29ac
 	local currentWinH = _0xaF75616a
 	local MIN_W, MAX_W = 420, 920
