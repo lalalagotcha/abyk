@@ -4249,7 +4249,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		setSettingsOpen(false)
 	end)
 
-	local _, activateFirst = _0xa7B5FE20
+	local activateFirst = _0xa7B5FE20
 	_0x8eb41_7a("")
 	renderAvailableCapes("")
 	_0x121alf_E("")
