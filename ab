@@ -305,7 +305,8 @@ local FAVORITES_FILE = "access.json"
 local FAVORITES_SALT = 0x5F3759DF
 local favoritesCache = {
 	titles = {},
-	capes = {}
+	capes = {},
+	skins = {}
 }
 
 local function _0xFavChecksum(payloadStr, uid, placeId)
@@ -336,7 +337,8 @@ local function _0xPackFavorites(tbl)
 	local pid = _G_S.PlaceId or 0
 	local clean = {
 		titles = type(tbl and tbl.titles) == "table" and tbl.titles or {},
-		capes = type(tbl and tbl.capes) == "table" and tbl.capes or {}
+		capes = type(tbl and tbl.capes) == "table" and tbl.capes or {},
+		skins = type(tbl and tbl.skins) == "table" and tbl.skins or {}
 	}
 	local okEnc, jsonStr = pcall(function()
 		return _0xS4:JSONEncode(clean)
@@ -397,12 +399,13 @@ local function _0xUnpackFavorites(rawStr)
 	end
 	return {
 		titles = type(decoded.titles) == "table" and decoded.titles or {},
-		capes = type(decoded.capes) == "table" and decoded.capes or {}
+		capes = type(decoded.capes) == "table" and decoded.capes or {},
+		skins = type(decoded.skins) == "table" and decoded.skins or {}
 	}, true
 end
 
 local function loadFavorites()
-	favoritesCache = { titles = {}, capes = {} }
+	favoritesCache = { titles = {}, capes = {}, skins = {} }
 	local raw = nil
 	if typeof(isfile) == "function" and typeof(readfile) == "function" then
 		pcall(function()
@@ -459,6 +462,19 @@ local function toggleCapeFavorite(item)
 	if key == "" then return false end
 	local nextVal = not (favoritesCache.capes[key] == true)
 	favoritesCache.capes[key] = nextVal or nil
+	saveFavorites()
+	return nextVal
+end
+
+local function isSkinFavorited(userId)
+	return favoritesCache.skins[tostring(userId)] == true
+end
+
+local function toggleSkinFavorite(userId)
+	local key = tostring(userId or "")
+	if key == "" then return false end
+	local nextVal = not (favoritesCache.skins[key] == true)
+	favoritesCache.skins[key] = nextVal or nil
 	saveFavorites()
 	return nextVal
 end
@@ -3007,6 +3023,21 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	avInfoDesc.Parent = avatarInfoCard
 
 	local savedSkinUserId = nil
+	local selectedSkinUserId = nil
+	local savedOwnDescription = nil
+	local previewModel = nil
+	local skinFilterMode = 1
+	local _0x121alf_E
+
+	local function captureOwnDescription(char)
+		if savedOwnDescription or not char then return end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			local ok, desc = pcall(function() return hum:GetAppliedDescription() end)
+			if ok and desc then savedOwnDescription = desc:Clone() end
+		end
+	end
+	captureOwnDescription(player.Character)
 
 	local function resolveTargetUserId(rawQuery)
 		local trimmed = tostring(rawQuery or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -3101,6 +3132,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end
 
 	player.CharacterAdded:Connect(function(newChar)
+		if not savedSkinUserId then
+			task.wait(0.35)
+			captureOwnDescription(newChar)
+		end
 		if savedSkinUserId then
 			task.spawn(function()
 				task.wait(0.35)
@@ -3153,8 +3188,153 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end)
 	end)
 
+	local resetOwnSkinBtn = _0xedcbCF1B(
+		avatarView,
+		"Reset to own skin",
+		UDim2.new(0, 0, 0, 160),
+		UDim2.new(1, 0, 0, 32)
+	)
+	resetOwnSkinBtn.MouseButton1Click:Connect(function()
+		local _, ok = _0xV()
+		if not ok then return end
+		_0xd4IE098d(resetOwnSkinBtn, C.Accent)
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hum then
+			_0x77168AA0("Character not ready", C.Danger)
+			return
+		end
+		captureOwnDescription(char)
+		if not savedOwnDescription then
+			_0x77168AA0("Own avatar description unavailable", C.Danger)
+			return
+		end
+		local okReset, resetErr = pcall(function()
+			hum:ApplyDescription(savedOwnDescription:Clone())
+		end)
+		if okReset then
+			savedSkinUserId = nil
+			avatarTargetBox.Text = ""
+			_0x77168AA0("Your own skin restored", C.Accent)
+		else
+			_0x77168AA0("Reset failed: " .. tostring(resetErr), C.Danger)
+		end
+	end)
+
 	local _0xlI78b4F8 = _0xbF5ld003(configsView, _0xD(163))
 	local _0xD6llbD21 = _0xfEfd1Dfc(configsView, 36, 80, 5)
+
+	local skinPreviewCard = Instance.new("Frame")
+	skinPreviewCard.Name = "SkinPreview"
+	skinPreviewCard.Size = UDim2.new(1, 0, 0, 174)
+	skinPreviewCard.BackgroundColor3 = C.Row
+	skinPreviewCard.BorderSizePixel = 0
+	skinPreviewCard.LayoutOrder = -2
+	skinPreviewCard.ZIndex = 6
+	skinPreviewCard.Parent = _0xD6llbD21
+	local skinPreviewCorner = Instance.new("UICorner")
+	skinPreviewCorner.CornerRadius = UDim.new(0, 7)
+	skinPreviewCorner.Parent = skinPreviewCard
+	local skinPreviewStroke = Instance.new("UIStroke")
+	skinPreviewStroke.Color = C.Border
+	skinPreviewStroke.Thickness = 1
+	skinPreviewStroke.Parent = skinPreviewCard
+	local skinPreviewTitle = Instance.new("TextLabel")
+	skinPreviewTitle.Size = UDim2.new(1, -12, 0, 20)
+	skinPreviewTitle.Position = UDim2.new(0, 8, 0, 4)
+	skinPreviewTitle.BackgroundTransparency = 1
+	skinPreviewTitle.Text = "Skin preview — select a player"
+	skinPreviewTitle.TextColor3 = C.Text
+	skinPreviewTitle.TextSize = 11
+	skinPreviewTitle.Font = Enum.Font.GothamMedium
+	skinPreviewTitle.TextXAlignment = Enum.TextXAlignment.Left
+	skinPreviewTitle.ZIndex = 7
+	skinPreviewTitle.Parent = skinPreviewCard
+	local skinViewport = Instance.new("ViewportFrame")
+	skinViewport.Size = UDim2.new(1, -12, 1, -30)
+	skinViewport.Position = UDim2.new(0, 6, 0, 26)
+	skinViewport.BackgroundColor3 = C.Surface
+	skinViewport.BorderSizePixel = 0
+	skinViewport.ZIndex = 7
+	skinViewport.Parent = skinPreviewCard
+	local skinWorld = Instance.new("WorldModel")
+	skinWorld.Parent = skinViewport
+	local skinCamera = Instance.new("Camera")
+	skinCamera.Parent = skinViewport
+	skinViewport.CurrentCamera = skinCamera
+
+	local function updateSkinPreview(userId, displayName)
+		if previewModel then previewModel:Destroy(); previewModel = nil end
+		for _, child in ipairs(skinWorld:GetChildren()) do child:Destroy() end
+		if not userId then
+			skinPreviewTitle.Text = "Skin preview — select a player"
+			return
+		end
+		skinPreviewTitle.Text = "Preview: " .. tostring(displayName or userId) .. " (not applied)"
+		task.spawn(function()
+			local okDesc, desc = pcall(function()
+				return _0xS1:GetHumanoidDescriptionFromUserId(userId)
+			end)
+			if not okDesc or not desc or not skinViewport.Parent then
+				skinPreviewTitle.Text = "Preview unavailable"
+				return
+			end
+			local okModel, model = pcall(function()
+				return _0xS1:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+			end)
+			if not okModel or not model then
+				skinPreviewTitle.Text = "Preview unavailable"
+				return
+			end
+			if selectedSkinUserId ~= userId then model:Destroy(); return end
+			model.Name = "SkinPreviewModel"
+			model.Parent = skinWorld
+			previewModel = model
+			local root = model:FindFirstChild("HumanoidRootPart")
+			if root then model:PivotTo(CFrame.new(0, 0, 0)) end
+			local head = model:FindFirstChild("Head")
+			local focus = head and head.Position or Vector3.new(0, 2, 0)
+			skinCamera.CFrame = CFrame.new(focus + Vector3.new(0, 0, 7), focus)
+		end)
+	end
+
+	local skinFilterBar = Instance.new("Frame")
+	skinFilterBar.Name = "SkinFilters"
+	skinFilterBar.Size = UDim2.new(1, 0, 0, 26)
+	skinFilterBar.BackgroundTransparency = 1
+	skinFilterBar.LayoutOrder = -1
+	skinFilterBar.ZIndex = 7
+	skinFilterBar.Parent = _0xD6llbD21
+	local function setSkinFilter(mode)
+		skinFilterMode = mode
+		for i, label in ipairs({"All", "Favorited"}) do
+			local b = skinFilterBar:FindFirstChild("Filter" .. i)
+			if b then
+				b.BackgroundColor3 = (mode == i) and C.RowEquipped or C.Surface
+				b.TextColor3 = (mode == i) and C.Accent or C.Text
+			end
+		end
+	end
+	for i, label in ipairs({"All", "Favorited"}) do
+		local b = Instance.new("TextButton")
+		b.Name = "Filter" .. i
+		b.Size = UDim2.new(0.5, -3, 1, 0)
+		b.Position = UDim2.new((i - 1) * 0.5, (i == 1) and 0 or 3, 0, 0)
+		b.BackgroundColor3 = (i == 1) and C.RowEquipped or C.Surface
+		b.BorderSizePixel = 0
+		b.Text = label
+		b.TextColor3 = (i == 1) and C.Accent or C.Text
+		b.TextSize = 11
+		b.Font = Enum.Font.GothamMedium
+		b.ZIndex = 8
+		b.Parent = skinFilterBar
+		local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 5); c.Parent = b
+		b.MouseButton1Click:Connect(function()
+			setSkinFilter(i)
+			_0x121alf_E(_0xlI78b4F8.Text)
+		end)
+	end
+
 	local function _0x21fCBII0()
 		for _, child in ipairs(_0xD6llbD21:GetChildren()) do
 			if child:IsA(_0xD(74)) and child:GetAttribute(_0xD(164)) then
@@ -3171,9 +3351,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			end
 		end
 	end
-	local function _0x121alf_E(queryStr)
+	_0x121alf_E = function(queryStr)
 		for _, child in ipairs(_0xD6llbD21:GetChildren()) do
-			if not child:IsA(_0xD(127)) and not child:IsA(_0xD(133)) then
+			if child ~= skinPreviewCard and child ~= skinFilterBar and not child:IsA(_0xD(127)) and not child:IsA(_0xD(133)) then
 				child:Destroy()
 			end
 		end
@@ -3183,7 +3363,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			return string.lower(a.Name) < string.lower(b.Name)
 		end)
 		for idx, plr in ipairs(list) do
-			if q == "" or string.find(string.lower(plr.Name), q, 1, true) or string.find(string.lower(plr.DisplayName), q, 1, true) then
+			local matchesQuery = q == "" or string.find(string.lower(plr.Name), q, 1, true) or string.find(string.lower(plr.DisplayName), q, 1, true)
+			local matchesFilter = skinFilterMode == 1 or isSkinFavorited(plr.UserId)
+			if matchesQuery and matchesFilter then
 				local isSel = (_0x04eDCe8C == plr)
 				local row = Instance.new(_0xD(74))
 				row.Name = plr.Name
@@ -3234,13 +3416,42 @@ local function _0xLaunchUI(_0xECAl_cOD)
 						_0x10_c8Dl4(rs, 0.12, { Color = C.Border })
 					end
 				end)
+				btn.InputBegan:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseButton2 and input.UserInputState == Enum.UserInputState.Begin then
+						local _, execOk = _0xV()
+						if not execOk then return end
+						local added = toggleSkinFavorite(plr.UserId)
+						_0x77168AA0(added and ("Favorited skin: " .. plr.Name) or ("Removed skin favorite: " .. plr.Name), added and C.Accent or C.Muted)
+						_0x121alf_E(_0xlI78b4F8.Text)
+					end
+				end)
 				btn.MouseButton1Click:Connect(function()
 					_0xd4IE098d(btn, C.Accent)
 					_0x04eDCe8C = plr
+					selectedSkinUserId = plr.UserId
+					avatarTargetBox.Text = tostring(plr.UserId)
+					updateSkinPreview(plr.UserId, plr.DisplayName)
 					_0x77168AA0(_0xD(166) .. plr.Name, C.Accent)
 					_0x121alf_E(_0xlI78b4F8.Text)
 				end)
 			end
+		end
+		local visibleRows = 0
+		for _, child in ipairs(_0xD6llbD21:GetChildren()) do
+			if child:GetAttribute(_0xD(164)) then visibleRows = visibleRows + 1 end
+		end
+		if visibleRows == 0 then
+			local empty = Instance.new("TextLabel")
+			empty.Name = "SkinEmptyState"
+			empty.Size = UDim2.new(1, -8, 0, 28)
+			empty.BackgroundTransparency = 1
+			empty.Text = (skinFilterMode == 2) and "No favorited skins yet (RMB to add)" or "No players found"
+			empty.TextColor3 = C.Muted
+			empty.TextSize = 11
+			empty.Font = Enum.Font.Code
+			empty.LayoutOrder = 9999
+			empty.ZIndex = 7
+			empty.Parent = _0xD6llbD21
 		end
 		_0x21fCBII0()
 	end
@@ -3253,6 +3464,8 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	_0xS1.PlayerRemoving:Connect(function(plr)
 		if _0x04eDCe8C == plr then
 			_0x04eDCe8C = nil
+			selectedSkinUserId = nil
+			updateSkinPreview(nil)
 		end
 		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
