@@ -3072,56 +3072,94 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		if not execOk or not char or not targetUid then
 			return false, "Character not ready"
 		end
-		local hum = char:FindFirstChildOfClass(_0xD(107)) or char:WaitForChild(_0xD(107), 8)
+		local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 8)
 		if not hum then
 			return false, "Humanoid missing"
 		end
-		local okDesc, desc = pcall(function()
-			return _0xS1:GetHumanoidDescriptionFromUserId(targetUid)
+
+		-- ApplyDescription с клиента не работает, поэтому собираем локальную модель и переносим с неё внешность
+		local ok, model = pcall(function()
+			local desc = _0xS1:GetHumanoidDescriptionFromUserId(targetUid)
+			return _0xS1:CreateHumanoidModelFromDescription(desc, hum.RigType)
 		end)
-		if not okDesc or not desc then
-			return false, "Failed to load avatar description"
+		if not ok or not model then
+			warn("[Skin]", model)
+			return false, "Failed to load avatar"
 		end
 
-		local okApply, applyErr = pcall(function()
-			hum:ApplyDescription(desc)
-		end)
-		if not okApply then
-			pcall(function()
-				local bodyColors = char:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
-				bodyColors.HeadColor3 = desc.HeadColor
-				bodyColors.TorsoColor3 = desc.TorsoColor
-				bodyColors.LeftArmColor3 = desc.LeftArmColor
-				bodyColors.RightArmColor3 = desc.RightArmColor
-				bodyColors.LeftLegColor3 = desc.LeftLegColor
-				bodyColors.RightLegColor3 = desc.RightLegColor
-				bodyColors.Parent = char
+		local classes = { Accessory = true, Shirt = true, Pants = true, ShirtGraphic = true, BodyColors = true, CharacterMesh = true }
+		for _, obj in ipairs(char:GetChildren()) do
+			if classes[obj.ClassName] then obj:Destroy() end
+		end
 
-				for _, oldClothing in ipairs(char:GetChildren()) do
-					if oldClothing:IsA("Shirt") or oldClothing:IsA("Pants") or oldClothing:IsA("ShirtGraphic") then
-						oldClothing:Destroy()
+		-- тело и голова
+		for _, src in ipairs(model:GetChildren()) do
+			local part = src:IsA("BasePart") and src.Name ~= "HumanoidRootPart" and char:FindFirstChild(src.Name)
+			if part then
+				local okPart, err = pcall(function()
+					if part:IsA("MeshPart") and src:IsA("MeshPart") then
+						part:ApplyMesh(src)
+						part.TextureID = src.TextureID
+						part.Size = src.Size
+					end
+					part.Color = src.Color
+					for _, c in ipairs(part:GetChildren()) do
+						if c:IsA("SpecialMesh") or c:IsA("SurfaceAppearance") or c:IsA("WrapTarget") or c:IsA("FaceControls") or (c:IsA("Decal") and src.Name == "Head") then
+							c:Destroy()
+						end
+					end
+					for _, c in ipairs(src:GetChildren()) do
+						if c:IsA("SpecialMesh") or c:IsA("SurfaceAppearance") or c:IsA("WrapTarget") or c:IsA("FaceControls") or c:IsA("Decal") then
+							c:Clone().Parent = part
+						elseif c:IsA("Attachment") then
+							local a = part:FindFirstChild(c.Name)
+							if a then a.CFrame = c.CFrame end
+						elseif c:IsA("Motor6D") then
+							local m = part:FindFirstChild(c.Name)
+							if m then m.C0, m.C1 = c.C0, c.C1 end
+						end
+					end
+				end)
+				if not okPart then warn("[Skin]", src.Name, err) end
+			end
+		end
+		if hum.RigType == Enum.HumanoidRigType.R15 then
+			hum.HipHeight = model:FindFirstChildOfClass("Humanoid").HipHeight
+		end
+
+		-- одежда, цвета, аксессуары
+		for _, obj in ipairs(model:GetChildren()) do
+			if obj:IsA("Accessory") then
+				local handle = obj:FindFirstChild("Handle")
+				local att = handle and handle:FindFirstChildOfClass("Attachment")
+				if att then
+					local target
+					for _, p in ipairs(char:GetChildren()) do
+						local a = p:IsA("BasePart") and p:FindFirstChild(att.Name)
+						if a then target = a break end
+					end
+					if target then
+						for _, w in ipairs(handle:GetChildren()) do
+							if w:IsA("Weld") then w:Destroy() end
+						end
+						handle.CanCollide = false
+						handle.Massless = true
+						handle.Anchored = false
+						handle.CFrame = target.Parent.CFrame * target.CFrame * att.CFrame:Inverse()
+						local weld = Instance.new("Weld")
+						weld.Name = "AccessoryWeld"
+						weld.Part0, weld.Part1 = target.Parent, handle
+						weld.C0, weld.C1 = target.CFrame, att.CFrame
+						weld.Parent = handle
+						obj.Parent = char
 					end
 				end
-
-				if desc.Shirt and desc.Shirt > 0 then
-					local sh = Instance.new("Shirt")
-					sh.ShirtTemplate = "rbxassetid://" .. tostring(desc.Shirt)
-					sh.Parent = char
-				end
-				if desc.Pants and desc.Pants > 0 then
-					local pa = Instance.new("Pants")
-					pa.PantsTemplate = "rbxassetid://" .. tostring(desc.Pants)
-					pa.Parent = char
-				end
-				if desc.GraphicTShirt and desc.GraphicTShirt > 0 then
-					local sg = Instance.new("ShirtGraphic")
-					sg.Graphic = "rbxassetid://" .. tostring(desc.GraphicTShirt)
-					sg.Parent = char
-				end
-			end)
-			return true, "Applied (fallback): " .. tostring(applyErr)
+			elseif classes[obj.ClassName] then
+				obj.Parent = char
+			end
 		end
 
+		model:Destroy()
 		return true, "Skin applied (" .. tostring(targetUid) .. ")"
 	end
 
@@ -3196,28 +3234,11 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		local _, ok = _0xV()
 		if not ok then return end
 		_0xd4IE098d(resetOwnSkinBtn, C.Accent)
-		local char = player.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not hum then
-			_0x77168AA0("Character not ready", C.Danger)
-			return
-		end
-		captureOwnDescription(char)
-		if not savedOwnDescription then
-			_0x77168AA0("Own avatar description unavailable", C.Danger)
-			return
-		end
-		local okReset, resetErr = pcall(function()
-			hum:ApplyDescription(savedOwnDescription:Clone())
+		savedSkinUserId = nil
+		task.spawn(function()
+			local done, msg = applySkinFromUserId(player.Character, player.UserId)
+			_0x77168AA0(done and "Your own skin restored" or msg, done and C.Accent or C.Danger)
 		end)
-		if okReset then
-			savedSkinUserId = nil
-			avatarTargetBox.Text = ""
-			refreshAvatarFavButton()
-			_0x77168AA0("Your own skin restored", C.Accent)
-		else
-			_0x77168AA0("Reset failed: " .. tostring(resetErr), C.Danger)
-		end
 	end)
 
 	local _0xlI78b4F8 = _0xbF5ld003(configsView, _0xD(163))
