@@ -3096,11 +3096,73 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 
 		-- ApplyDescription с клиента не работает, поэтому берём аксессуары с локальной модели
-		local headId, headColor
+		local FEMALE_TORSO_IDS = {
+			[48474356] = true,
+			[82987797] = true,
+		}
+		local DEFAULT_FEMALE_TORSO_ID = 48474356
+		local function isFemaleTorsoPart(part)
+			if not part or not part:IsA("BasePart") then return false end
+			if part:IsA("MeshPart") then
+				local meshStr = tostring(part.MeshId or "")
+				local meshNum = tonumber(meshStr:match("%d+"))
+				if meshNum and FEMALE_TORSO_IDS[meshNum] then
+					return true
+				end
+				local lname = string.lower(meshStr)
+				if string.find(lname, "femaletorso", 1, true) or string.find(lname, "woman", 1, true) or string.find(lname, "girl", 1, true) then
+					return true
+				end
+			end
+			return false
+		end
+		local function swapTorsoStyle(targetChar, useFemaleTorso)
+			if not targetChar then return end
+			local tPart = targetChar:FindFirstChild("UpperTorso") or targetChar:FindFirstChild("Torso")
+			if not tPart or not tPart:IsA("BasePart") then return end
+			local tHum = targetChar:FindFirstChildOfClass("Humanoid")
+			local rigType = (tHum and tHum.RigType) or Enum.HumanoidRigType.R15
+			local okTorso, torsoModel = pcall(function()
+				local td = Instance.new("HumanoidDescription")
+				td.Head, td.HeadColor = 0, tPart.Color
+				td.Torso = useFemaleTorso and DEFAULT_FEMALE_TORSO_ID or 0
+				td.LeftArm, td.RightArm, td.LeftLeg, td.RightLeg = 0, 0, 0, 0
+				td.HeightScale, td.WidthScale, td.DepthScale, td.HeadScale = 1, 1, 1, 1
+				td.BodyTypeScale, td.ProportionScale = 0, 0
+				return _0xS1:CreateHumanoidModelFromDescription(td, rigType)
+			end)
+			if not okTorso or not torsoModel then return end
+			local srcTorso = torsoModel:FindFirstChild(tPart.Name) or torsoModel:FindFirstChild("UpperTorso") or torsoModel:FindFirstChild("Torso")
+			if srcTorso and srcTorso:IsA("BasePart") then
+				if tPart:IsA("MeshPart") and srcTorso:IsA("MeshPart") then
+					pcall(function()
+						tPart.MeshId = srcTorso.MeshId
+						tPart.TextureID = srcTorso.TextureID
+						tPart.Size = srcTorso.Size
+					end)
+				elseif tPart:IsA("Part") and srcTorso:IsA("Part") then
+					local mesh = tPart:FindFirstChildOfClass("SpecialMesh")
+					local srcMesh = srcTorso:FindFirstChildOfClass("SpecialMesh")
+					if srcMesh and mesh then
+						pcall(function()
+							mesh.MeshId = srcMesh.MeshId
+							mesh.TextureId = srcMesh.TextureId
+							mesh.Scale = srcMesh.Scale
+						end)
+					end
+				end
+				tPart.Color = srcTorso.Color
+			end
+			torsoModel:Destroy()
+		end
+
+		local headId, headColor, targetTorsoId, targetWantsFemaleTorso
 		local ok, model = pcall(function()
 			local desc = _0xS1:GetHumanoidDescriptionFromUserId(targetUid)
 			-- стандартное кубическое тело, чтобы аксессуары не подгонялись под чужие пропорции
 			headId, headColor = desc.Head, desc.HeadColor
+			targetTorsoId = tonumber(desc.Torso) or 0
+			targetWantsFemaleTorso = (FEMALE_TORSO_IDS[targetTorsoId] == true)
 			desc.Head, desc.Torso, desc.LeftArm, desc.RightArm, desc.LeftLeg, desc.RightLeg = 0, 0, 0, 0, 0, 0
 			desc.HeightScale, desc.WidthScale, desc.DepthScale, desc.HeadScale = 1, 1, 1, 1
 			desc.BodyTypeScale, desc.ProportionScale = 0, 0
@@ -3130,6 +3192,11 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		for _, src in ipairs(model:GetChildren()) do
 			local part = src:IsA("BasePart") and char:FindFirstChild(src.Name)
 			if part then part.Color = src.Color end
+		end
+		local currentTorso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+		local currentHasFemaleTorso = isFemaleTorsoPart(currentTorso)
+		if targetWantsFemaleTorso ~= nil and currentHasFemaleTorso ~= targetWantsFemaleTorso then
+			swapTorsoStyle(char, targetWantsFemaleTorso)
 		end
 		local head, srcHead = char:FindFirstChild("Head"), model:FindFirstChild("Head")
 		local face = srcHead and srcHead:FindFirstChildOfClass("Decal")
@@ -4808,6 +4875,41 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			_0x6c2183fO = false
 		end
 	end
+	local function cleanupEquippedAndSkinOnClose()
+		savedEquippedTitle = nil
+		if _0xl107ElEf then
+			pcall(function()
+				_0xl107ElEf.setEquipped(false)
+			end)
+		end
+		local char = player.Character
+		local head = char and char:FindFirstChild(_0xD(67))
+		if head then
+			for _, child in ipairs(head:GetChildren()) do
+				if child:IsA(_0xD(68)) and child:GetAttribute(_0xfclA1E0_) then
+					child:Destroy()
+				end
+			end
+		end
+		hideHeadNick = false
+		refreshHideNickButton()
+		if char then
+			applyNickVisibility(char)
+		end
+		if savedSkinUserId ~= nil then
+			savedSkinUserId = nil
+			if char then
+				task.spawn(function()
+					pcall(function()
+						applySkinFromUserId(char, player.UserId)
+					end)
+				end)
+			end
+		end
+		_0xBbIF31CB()
+		_0xBC2OOb_0()
+	end
+
 	local function _0x63f802A4()
 		if _0x6c2183fO then return end
 		_0x6c2183fO = true
@@ -4817,6 +4919,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		if _0xE29a9758 then _0xE29a9758:Cancel() end
 		if _0x16ca69E0 then _0x16ca69E0:Cancel() end
 		_0x6280la1f = false
+		cleanupEquippedAndSkinOnClose()
 		_0x16ca69E0 = _0x10_c8Dl4(window, 0.16, {
 			Position = UDim2.new(
 				window.Position.X.Scale,
