@@ -697,6 +697,7 @@ local function _0xWatch(_0x34fFFEIO, player, _0x6lOAb67D)
 	end)
 end
 local function _0x10_c8Dl4(obj, time, props, style, dir)
+	if not obj or not obj.Parent then return nil end
 	local tween = _0xS5:Create(
 		obj,
 		TweenInfo.new(time, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out),
@@ -706,6 +707,7 @@ local function _0x10_c8Dl4(obj, time, props, style, dir)
 	return tween
 end
 local function _0xd4IE098d(button, rippleColor)
+	if not button or not button.Parent then return end
 	local mousePos = _0xS3:GetMouseLocation()
 	local guiInset = _0xS7:GetGuiInset()
 	local absPos = button.AbsolutePosition
@@ -729,9 +731,15 @@ local function _0xd4IE098d(button, rippleColor)
 		Size = UDim2.new(0, maxDim, 0, maxDim),
 		BackgroundTransparency = 1
 	}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	t.Completed:Connect(function()
+	if t then
+		t.Completed:Connect(function()
+			if circle and circle.Parent then
+				circle:Destroy()
+			end
+		end)
+	else
 		circle:Destroy()
-	end)
+	end
 end
 local function _0x9AD19Ice(entry, onStatus)
 	local mul, ok = _0xV()
@@ -782,9 +790,11 @@ local function _0x9CB0Eb1_(sourceChar)
 	end
 	local prevArchivable = sourceChar.Archivable
 	sourceChar.Archivable = true
-	local clone = sourceChar:Clone()
+	local okClone, clone = pcall(function()
+		return sourceChar:Clone()
+	end)
 	sourceChar.Archivable = prevArchivable
-	if not clone then
+	if not okClone or not clone then
 		return nil
 	end
 	for _, desc in ipairs(clone:GetDescendants()) do
@@ -799,7 +809,9 @@ local function _0x9CB0Eb1_(sourceChar)
 	local root = clone:FindFirstChild(_0xD(90)) or clone.PrimaryPart
 	if root then
 		clone.PrimaryPart = root
-		clone:PivotTo(CFrame.new(0, 0, 0))
+		pcall(function()
+			clone:PivotTo(CFrame.new(0, 0, 0))
+		end)
 	end
 	return clone
 end
@@ -952,13 +964,13 @@ local function _0xA1689E07(dot)
 		while dot and dot.Parent do
 			local t1 = _0x10_c8Dl4(dot, 0.85, { BackgroundTransparency = 0.42 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			_0x10_c8Dl4(dotScale, 0.85, { Scale = 1.25 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-			t1.Completed:Wait()
+			if t1 then t1.Completed:Wait() else break end
 			if not dot or not dot.Parent then
 				break
 			end
 			local t2 = _0x10_c8Dl4(dot, 0.85, { BackgroundTransparency = 0.02 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			_0x10_c8Dl4(dotScale, 0.85, { Scale = 1.0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-			t2.Completed:Wait()
+			if t2 then t2.Completed:Wait() else break end
 		end
 	end)
 end
@@ -1031,7 +1043,7 @@ local function _0x0CFA85O9(_0x34fFFEIO, C, onDone)
 		_0x10_c8Dl4(sub, 0.2, { TextTransparency = 0 })
 		_0x10_c8Dl4(barTrack, 0.2, { BackgroundTransparency = 0 })
 		local fillTween = _0x10_c8Dl4(barFill, 0.65, { Size = UDim2.new(1, 0, 1, 0) })
-		fillTween.Completed:Wait()
+		if fillTween then fillTween.Completed:Wait() end
 		sub.Text = _0xD(104)
 		task.wait(0.18)
 		_0x10_c8Dl4(introBox, 0.2, { BackgroundTransparency = 1, Position = UDim2.new(0.5, -110, 0.5, -42) })
@@ -1041,8 +1053,12 @@ local function _0x0CFA85O9(_0x34fFFEIO, C, onDone)
 		_0x10_c8Dl4(barTrack, 0.16, { BackgroundTransparency = 1 })
 		_0x10_c8Dl4(barFill, 0.16, { BackgroundTransparency = 1 })
 		task.wait(0.22)
-		introBox:Destroy()
-		onDone()
+		if introBox and introBox.Parent then
+			introBox:Destroy()
+		end
+		if onDone then
+			onDone()
+		end
 	end)
 end
 local function _0x_61a4l2b(player)
@@ -1667,7 +1683,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x0d1bFA5E.Text = msg
 		_0x0d1bFA5E.TextColor3 = color or C.Accent
 		task.delay(2.4, function()
-			if _0x1OAbB8OC == current then
+			if _0x1OAbB8OC == current and _0x0d1bFA5E.Parent then
 				_0x0d1bFA5E.Text = _0xD(129)
 				_0x0d1bFA5E.TextColor3 = C.Muted
 			end
@@ -2165,7 +2181,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				img.ZIndex = 8
 				img.Parent = rowContainer
 				if item.gradient then
-					item.gradient.Parent = img
+					item.gradient:Clone().Parent = img
 				end
 			elseif item.kind == _0xD(97) then
 				local lbl = Instance.new(_0xD(69))
@@ -2929,9 +2945,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	_0x9f0cFa11.searchBox = avatarTargetBox
 
 	avatarTargetBox.Focused:Connect(function()
-	    if type(_0x10_c8D14) == "function" then
-	        _0x10_c8D14(avInputStroke, 0.14, { Color = C.Accent })
-	    end
+		_0x10_c8Dl4(avInputStroke, 0.14, { Color = C.Accent })
 	end)
 	avatarTargetBox.FocusLost:Connect(function()
 		_0x10_c8Dl4(avInputStroke, 0.14, { Color = C.Border })
@@ -3072,11 +3086,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 					local sg = Instance.new("ShirtGraphic")
 					sg.Graphic = "rbxassetid://" .. tostring(desc.GraphicTShirt)
 					sg.Parent = char
-				end
-				if type(desc.HatAccessory) == "string" and desc.HatAccessory ~= "" then
-					pcall(function()
-						hum:AddAccessory(desc.HatAccessory)
-					end)
 				end
 			end)
 			return true, "Applied (fallback): " .. tostring(applyErr)
@@ -4040,7 +4049,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		for _, t in ipairs(tabs) do
 			t.bar.BackgroundColor3 = shiftCol
 		end
-		refreshDynamicAccents()
+		valKnob.BackgroundColor3 = C.Accent
 	end)
 
 	local wheelHue, wheelSat, wheelVal = 0.45, 0.4, 0.22
@@ -4100,282 +4109,30 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end
 
 	wheelHitBtn.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin then
 			draggingWheel = true
-			processWheelInput(input.Position)
+			local mouseLoc = _0xS3:GetMouseLocation()
+			local guiInset = _0xS7:GetGuiInset()
+			processWheelInput(Vector2.new(mouseLoc.X, mouseLoc.Y - guiInset.Y))
 		end
 	end)
 	valHitBtn.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin then
 			draggingVal = true
-			processValInput(input.Position)
-		end
-	end)
-
-	darkThemeBtn.MouseButton1Click:Connect(function()
-		_0xd4IE098d(darkThemeBtn, C.Accent)
-		uiState.theme = "Dark"
-		applyThemeAndStyle()
-		_0x77168AA0("Theme: Dark", C.Accent)
-	end)
-	lightThemeBtn.MouseButton1Click:Connect(function()
-		_0xd4IE098d(lightThemeBtn, C.Accent)
-		uiState.theme = "Light"
-		applyThemeAndStyle()
-		_0x77168AA0("Theme: Light", C.Accent)
-	end)
-	partToggleBtn.MouseButton1Click:Connect(function()
-		_0xd4IE098d(partToggleBtn, C.Accent)
-		uiState.particlesEnabled = not uiState.particlesEnabled
-		applyThemeAndStyle()
-		_0x77168AA0(uiState.particlesEnabled and "Particles enabled" or "Particles disabled", C.Accent)
-	end)
-	auraToggleBtn.MouseButton1Click:Connect(function()
-		_0xd4IE098d(auraToggleBtn, C.Accent)
-		uiState.auraShifting = not uiState.auraShifting
-		if not uiState.auraShifting then
-			applyThemeAndStyle()
-		else
-			auraToggleBtn.BackgroundColor3 = C.RowEquipped
-			auraToggleBtn.Text = "Chroma Shift: ON"
-			auraToggleBtn.TextColor3 = C.Accent
-		end
-		_0x77168AA0(uiState.auraShifting and "Chroma shift enabled" or "Chroma shift disabled", C.Accent)
-	end)
-	resetBgColorBtn.MouseButton1Click:Connect(function()
-		_0xd4IE098d(resetBgColorBtn, C.Accent)
-		uiState.customBgColor = nil
-		wheelCursor.Position = UDim2.new(0.5, 0, 0.5, 0)
-		applyThemeAndStyle()
-		colorHexLbl.Text = "Default Theme Bg"
-		_0x77168AA0("Background color reset", C.Accent)
-	end)
-	bgOpacitySliderLbl.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			local steps = { 0.85, 0.65, 0.45, 0.25, 0.05 }
-			local curIdx = 2
-			for i, v in ipairs(steps) do
-				if math.abs(uiState.bgImageTransp - v) < 0.06 then
-					curIdx = i
-					break
-				end
-			end
-			local nextIdx = (curIdx % #steps) + 1
-			uiState.bgImageTransp = steps[nextIdx]
-			customBgImage.ImageTransparency = uiState.bgImageTransp
-			local pct = math.floor((1 - uiState.bgImageTransp) * 100 + 0.5)
-			bgOpacitySliderLbl.Text = "Image Opacity: " .. tostring(pct) .. "%"
-			_0x77168AA0("Background image opacity: " .. tostring(pct) .. "%", C.Accent)
-		end
-	end)
-	applyBgImgBtn.MouseButton1Click:Connect(function()
-		_0xd4IE098d(applyBgImgBtn, C.Accent)
-		local rawId = tostring(bgImgBox.Text or ""):gsub("%s+", "")
-		if rawId == "" then
-			_0x77168AA0("Enter an image ID first", C.Danger)
-			return
-		end
-		local normalized = _0xN(rawId, "rbxassetid://" .. rawId)
-		uiState.bgImageId = normalized
-		customBgImage.Image = normalized
-		customBgImage.ImageTransparency = uiState.bgImageTransp
-		customBgImage.Visible = true
-		_0x77168AA0("Background image set", C.Accent)
-	end)
-	clearBgImgBtn.MouseButton1Click:Connect(function()
-		_0xd4IE098d(clearBgImgBtn, C.Accent)
-		uiState.bgImageId = ""
-		bgImgBox.Text = ""
-		customBgImage.Image = ""
-		customBgImage.Visible = false
-		_0x77168AA0("Background image cleared", C.Muted)
-	end)
-
-	local settingsOpen = false
-	local function setSettingsOpen(open)
-		settingsOpen = (open == true)
-		if settingsOpen then
-			settingsOverlay.Visible = true
-			settingsPanel.Position = UDim2.new(0.5, 0, 0.5, 10)
-			settingsPanel.BackgroundTransparency = 0
-			_0x10_c8Dl4(settingsOverlay, 0.16, { BackgroundTransparency = 0.45 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			_0x10_c8Dl4(settingsPanel, 0.2, { Position = UDim2.new(0.5, 0, 0.5, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-		else
-			_0x10_c8Dl4(settingsOverlay, 0.14, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			local t = _0x10_c8Dl4(settingsPanel, 0.14, { Position = UDim2.new(0.5, 0, 0.5, 8) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			t.Completed:Connect(function()
-				if not settingsOpen then
-					settingsOverlay.Visible = false
-				end
-			end)
-		end
-	end
-
-	_0x6AcECD3d.MouseEnter:Connect(function()
-		_0x10_c8Dl4(_0x6AcECD3d, 0.12, { BackgroundColor3 = C.RowHover })
-		_0x10_c8Dl4(ucStroke, 0.12, { Color = C.BorderLight })
-	end)
-	_0x6AcECD3d.MouseLeave:Connect(function()
-		_0x10_c8Dl4(_0x6AcECD3d, 0.12, { BackgroundColor3 = C.Surface })
-		_0x10_c8Dl4(ucStroke, 0.12, { Color = C.Border })
-	end)
-	_0x6AcECD3d.MouseButton1Click:Connect(function()
-		_0xd4IE098d(_0x6AcECD3d, C.Accent)
-		setSettingsOpen(not settingsOpen)
-	end)
-	spClose.MouseButton1Click:Connect(function()
-		_0xd4IE098d(spClose, C.Danger)
-		setSettingsOpen(false)
-	end)
-	overlayCloseBtn.MouseButton1Click:Connect(function()
-		setSettingsOpen(false)
-	end)
-
-	local _0x94D_be9d = false
-	local _0x37fFEa_f = false
-	local _0x63F_l0e9 = UDim2.new(0, _0xD2aF29ac, 0, _0xaF75616a)
-	local _0x61994F52 = UDim2.new(0, _0xD2aF29ac, 0, _0xFO4l0d_a)
-	local _0x1bE0O230 = nil
-	local _0x0124F2d3 = nil
-	local function _0x983F5d48(show)
-		local _, ok = _0xV()
-		if not ok then return end
-		if _0x37fFEa_f then
-			return
-		end
-		_0x37fFEa_f = true
-		if show then
-			if _0x1bE0O230 then
-				task.cancel(_0x1bE0O230)
-				_0x1bE0O230 = nil
-			end
-			if _0x0124F2d3 then
-				task.cancel(_0x0124F2d3)
-				_0x0124F2d3 = nil
-			end
-			_0x94D_be9d = false
-			_0x779l749c.Text = "-"
-			window.Visible = true
-			window.BackgroundTransparency = 0
-			_0xE4_1350E.Visible = true
-			local targetSize = _0x63F_l0e9
-			window.Size = UDim2.new(targetSize.X.Scale, targetSize.X.Offset * 0.96, targetSize.Y.Scale, targetSize.Y.Offset * 0.96)
-			local t = _0x10_c8Dl4(window, 0.2, { Size = targetSize }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			_0x10_c8Dl4(shadow, 0.2, { ImageTransparency = 0.5 })
-			t.Completed:Connect(function()
-				_0x37fFEa_f = false
-			end)
-		else
-			if _0x1bE0O230 then
-				task.cancel(_0x1bE0O230)
-				_0x1bE0O230 = nil
-			end
-			if _0x0124F2d3 then
-				task.cancel(_0x0124F2d3)
-				_0x0124F2d3 = nil
-			end
-			setSettingsOpen(false)
-			local currentSize = window.Size
-			local t = _0x10_c8Dl4(
-				window,
-				0.15,
-				{ Size = UDim2.new(currentSize.X.Scale, currentSize.X.Offset * 0.96, currentSize.Y.Scale, currentSize.Y.Offset * 0.96) },
-				Enum.EasingStyle.Quad,
-				Enum.EasingDirection.In
-			)
-			_0x10_c8Dl4(shadow, 0.15, { ImageTransparency = 1 })
-			t.Completed:Connect(function()
-				window.Visible = false
-				window.Size = currentSize
-				_0x37fFEa_f = false
-			end)
-		end
-	end
-	local function _0x5l59dB5d()
-		local _, ok = _0xV()
-		if not ok then return end
-		if _0x37fFEa_f or not window.Visible then
-			return
-		end
-		_0x37fFEa_f = true
-		if _0x1bE0O230 then
-			task.cancel(_0x1bE0O230)
-			_0x1bE0O230 = nil
-		end
-		if _0x0124F2d3 then
-			task.cancel(_0x0124F2d3)
-			_0x0124F2d3 = nil
-		end
-		_0x94D_be9d = not _0x94D_be9d
-		if _0x94D_be9d then
-			setSettingsOpen(false)
-			_0x779l749c.Text = "+"
-			local t = _0x10_c8Dl4(window, 0.2, { Size = _0x61994F52 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			_0x1bE0O230 = task.delay(0.08, function()
-				_0x1bE0O230 = nil
-				if _0x94D_be9d then
-					_0xE4_1350E.Visible = false
-				end
-			end)
-			t.Completed:Connect(function()
-				_0x37fFEa_f = false
-			end)
-		else
-			_0x779l749c.Text = "-"
-			_0xE4_1350E.Visible = true
-			local t = _0x10_c8Dl4(window, 0.2, { Size = _0x63F_l0e9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			t.Completed:Connect(function()
-				_0x37fFEa_f = false
-			end)
-		end
-	end
-	_0x779l749c.MouseButton1Click:Connect(function()
-		_0xd4IE098d(_0x779l749c, C.Accent)
-		_0x5l59dB5d()
-	end)
-	_0xl0D_BFef.MouseButton1Click:Connect(function()
-		_0xd4IE098d(_0xl0D_BFef, C.Danger)
-		_0x983F5d48(false)
-	end)
-	_0xS3.InputBegan:Connect(function(input, gameProcessed)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			if wheelHitBtn.Visible and settingsOverlay.Visible then
-				local mouseLoc = _0xS3:GetMouseLocation()
-				local guiInset = _0xS7:GetGuiInset()
-				local pos = Vector2.new(mouseLoc.X, mouseLoc.Y - guiInset.Y)
-				local wPos = wheelContainer.AbsolutePosition
-				local wSz = wheelContainer.AbsoluteSize
-				if pos.X >= wPos.X and pos.X <= wPos.X + wSz.X and pos.Y >= wPos.Y and pos.Y <= wPos.Y + wSz.Y then
-					draggingWheel = true
-					processWheelInput(pos)
-				end
-				local vPos = valHitBtn.AbsolutePosition
-				local vSz = valHitBtn.AbsoluteSize
-				if pos.X >= vPos.X and pos.X <= vPos.X + vSz.X and pos.Y >= vPos.Y and pos.Y <= vPos.Y + vSz.Y then
-					draggingVal = true
-					processValInput(pos)
-				end
-			end
-		end
-		if gameProcessed then return end
-		local _, ok = _0xV()
-		if not ok then return end
-		if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
-			_0x983F5d48(not window.Visible)
+			local mouseLoc = _0xS3:GetMouseLocation()
+			local guiInset = _0xS7:GetGuiInset()
+			processValInput(Vector2.new(mouseLoc.X, mouseLoc.Y - guiInset.Y))
 		end
 	end)
 	_0xS3.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			if draggingWheel or draggingVal then
-				local mouseLoc = _0xS3:GetMouseLocation()
-				local guiInset = _0xS7:GetGuiInset()
-				local pos = Vector2.new(mouseLoc.X, mouseLoc.Y - guiInset.Y)
-				if draggingWheel then
-					processWheelInput(pos)
-				end
-				if draggingVal then
-					processValInput(pos)
-				end
+			local mouseLoc = _0xS3:GetMouseLocation()
+			local guiInset = _0xS7:GetGuiInset()
+			local adjusted = Vector2.new(mouseLoc.X, mouseLoc.Y - guiInset.Y)
+			if draggingWheel then
+				processWheelInput(adjusted)
+			elseif draggingVal then
+				processValInput(adjusted)
 			end
 		end
 	end)
@@ -4385,17 +4142,259 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			draggingVal = false
 		end
 	end)
-	_0xa7B5FE20(true)
+
+	resetBgColorBtn.MouseButton1Click:Connect(function()
+		uiState.customBgColor = nil
+		wheelCursor.Position = UDim2.new(0.5, 0, 0.5, 0)
+		colorHexLbl.Text = "Default Theme Bg"
+		applyThemeAndStyle()
+		_0x77168AA0("Background color reset to theme", C.Accent)
+	end)
+
+	local opacitySteps = { 0.85, 0.65, 0.45, 0.25, 0.08 }
+	local opacityIdx = 2
+	local function updateBgOpacityDisplay()
+		local transp = opacitySteps[opacityIdx] or 0.65
+		uiState.bgImageTransp = transp
+		customBgImage.ImageTransparency = transp
+		local pct = math.floor((1 - transp) * 100 + 0.5)
+		bgOpacitySliderLbl.Text = "Image Opacity: " .. tostring(pct) .. "% (Click)"
+	end
+	updateBgOpacityDisplay()
+	bgOpacitySliderLbl.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin then
+			opacityIdx = (opacityIdx % #opacitySteps) + 1
+			updateBgOpacityDisplay()
+		end
+	end)
+
+	applyBgImgBtn.MouseButton1Click:Connect(function()
+		local raw = tostring(bgImgBox.Text or ""):gsub("%s+", "")
+		if raw == "" then
+			_0x77168AA0("Enter an Image ID first", C.Danger)
+			return
+		end
+		local formatted = _0xN(raw, raw)
+		uiState.bgImageId = formatted
+		customBgImage.Image = formatted
+		customBgImage.ImageTransparency = uiState.bgImageTransp
+		customBgImage.Visible = true
+		_0x77168AA0("Background image applied", C.Accent)
+	end)
+
+	clearBgImgBtn.MouseButton1Click:Connect(function()
+		uiState.bgImageId = ""
+		bgImgBox.Text = ""
+		customBgImage.Image = ""
+		customBgImage.Visible = false
+		_0x77168AA0("Background image cleared", C.Muted)
+	end)
+
+	darkThemeBtn.MouseButton1Click:Connect(function()
+		uiState.theme = "Dark"
+		applyThemeAndStyle()
+		_0x77168AA0("Switched to Dark theme", C.Accent)
+	end)
+
+	lightThemeBtn.MouseButton1Click:Connect(function()
+		uiState.theme = "Light"
+		applyThemeAndStyle()
+		_0x77168AA0("Switched to Light theme", C.Accent)
+	end)
+
+	partToggleBtn.MouseButton1Click:Connect(function()
+		uiState.particlesEnabled = not uiState.particlesEnabled
+		applyThemeAndStyle()
+		_0x77168AA0(uiState.particlesEnabled and "Particles enabled" or "Particles disabled", C.Accent)
+	end)
+
+	auraToggleBtn.MouseButton1Click:Connect(function()
+		uiState.auraShifting = not uiState.auraShifting
+		applyThemeAndStyle()
+		_0x77168AA0(uiState.auraShifting and "Chroma Shift enabled" or "Chroma Shift disabled", C.Accent)
+	end)
+
+	local settingsOpen = false
+	local function setSettingsOpen(state)
+		settingsOpen = (state == true)
+		if settingsOpen then
+			settingsOverlay.Visible = true
+			settingsOverlay.BackgroundTransparency = 1
+			settingsPanel.Position = UDim2.new(0.5, 0, 0.5, 14)
+			_0x10_c8Dl4(settingsOverlay, 0.14, { BackgroundTransparency = 0.45 })
+			_0x10_c8Dl4(settingsPanel, 0.18, { Position = UDim2.new(0.5, 0, 0.5, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		else
+			_0x10_c8Dl4(settingsOverlay, 0.12, { BackgroundTransparency = 1 })
+			local t = _0x10_c8Dl4(settingsPanel, 0.14, { Position = UDim2.new(0.5, 0, 0.5, 10) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			if t then
+				t.Completed:Connect(function()
+					if not settingsOpen and settingsOverlay.Parent then
+						settingsOverlay.Visible = false
+					end
+				end)
+			else
+				settingsOverlay.Visible = false
+			end
+		end
+	end
+
+	_0x6AcECD3d.MouseButton1Click:Connect(function()
+		_0xd4IE098d(_0x6AcECD3d, C.Accent)
+		setSettingsOpen(not settingsOpen)
+	end)
+	spClose.MouseButton1Click:Connect(function()
+		setSettingsOpen(false)
+	end)
+	overlayCloseBtn.MouseButton1Click:Connect(function()
+		setSettingsOpen(false)
+	end)
+
+	local _, activateFirst = _0xa7B5FE20
 	_0x8eb41_7a("")
 	renderAvailableCapes("")
 	_0x121alf_E("")
 	_0x7eIbb_55()
 	_0xBC2OOb_0()
-	_0x0CFA85O9(_0x34fFFEIO, C, function()
-		local _, ok = _0xV()
-		if ok then
-			_0x983F5d48(true)
+	refreshHideNickButton()
+	activateFirst(true)
+	local minimized = false
+	local animating = false
+	local function _0x0c342_55()
+		if animating then
+			return
+		end
+		animating = true
+		minimized = not minimized
+		if minimized then
+			for _, t in ipairs(tabs) do
+				if t.page.Visible then
+					local saved = {}
+					for _, desc in ipairs(t.page:GetDescendants()) do
+						if desc:IsA(_0xD(69)) or desc:IsA(_0xD(70)) or desc:IsA(_0xD(71)) then
+							saved[desc] = { prop = _0xD(182), val = desc.TextTransparency }
+							_0x10_c8Dl4(desc, 0.1, { TextTransparency = 1 })
+						elseif desc:IsA(_0xD(72)) or desc:IsA(_0xD(73)) then
+							saved[desc] = { prop = _0xD(183), val = desc.ImageTransparency }
+							_0x10_c8Dl4(desc, 0.1, { ImageTransparency = 1 })
+						end
+					end
+					t.opacities = saved
+				end
+			end
+			_0x10_c8Dl4(_0xE4_1350E, 0.14, { Size = UDim2.new(1, 0, 0, 0) })
+			local t = _0x10_c8Dl4(window, 0.2, { Size = UDim2.new(0, _0xD2aF29ac, 0, _0xFO4l0d_a) })
+			if t then
+				t.Completed:Connect(function()
+					_0xE4_1350E.Visible = false
+					_0x779l749c.Text = "+"
+					animating = false
+				end)
+			else
+				_0xE4_1350E.Visible = false
+				_0x779l749c.Text = "+"
+				animating = false
+			end
+		else
+			_0xE4_1350E.Visible = true
+			_0xE4_1350E.Size = UDim2.new(1, 0, 0, 0)
+			_0x779l749c.Text = "-"
+			_0x10_c8Dl4(_0xE4_1350E, 0.2, { Size = UDim2.new(1, 0, 1, -_0xFO4l0d_a) })
+			local t = _0x10_c8Dl4(window, 0.2, { Size = UDim2.new(0, _0xD2aF29ac, 0, _0xaF75616a) })
+			for _, tabItem in ipairs(tabs) do
+				if tabItem.page.Visible and tabItem.opacities then
+					for desc, info in pairs(tabItem.opacities) do
+						if desc and desc.Parent then
+							_0x10_c8Dl4(desc, 0.18, { [info.prop] = info.val })
+						end
+					end
+					tabItem.opacities = nil
+				end
+			end
+			if t then
+				t.Completed:Connect(function()
+					animating = false
+				end)
+			else
+				animating = false
+			end
+		end
+	end
+	_0x779l749c.MouseButton1Click:Connect(function()
+		_0xd4IE098d(_0x779l749c, C.Accent)
+		_0x0c342_55()
+	end)
+	local function _0x94D654ad()
+		if animating then
+			return
+		end
+		animating = true
+		local t = _0x10_c8Dl4(window, 0.16, {
+			Size = UDim2.new(0, _0xD2aF29ac * 0.94, 0, _0xaF75616a * 0.94),
+			BackgroundTransparency = 1
+		})
+		if t then
+			t.Completed:Connect(function()
+				_0xPurge(_0x34fFFEIO, player, function()
+					_0xl107ElEf.destroy()
+				end)
+			end)
+		else
+			_0xPurge(_0x34fFFEIO, player, function()
+				_0xl107ElEf.destroy()
+			end)
+		end
+	end
+	_0xl0D_BFef.MouseButton1Click:Connect(function()
+		_0xd4IE098d(_0xl0D_BFef, C.Danger)
+		_0x94D654ad()
+	end)
+	local uiVisible = false
+	local function setUiVisible(state)
+		uiVisible = (state == true)
+		if uiVisible then
+			window.Visible = true
+			window.Size = UDim2.new(0, _0xD2aF29ac * 0.96, 0, (minimized and _0xFO4l0d_a or _0xaF75616a) * 0.96)
+			window.BackgroundTransparency = 1
+			_0x10_c8Dl4(window, 0.18, {
+				Size = UDim2.new(0, _0xD2aF29ac, 0, minimized and _0xFO4l0d_a or _0xaF75616a),
+				BackgroundTransparency = 0
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		else
+			if settingsOpen then
+				setSettingsOpen(false)
+			end
+			local t = _0x10_c8Dl4(window, 0.14, {
+				Size = UDim2.new(0, _0xD2aF29ac * 0.96, 0, (minimized and _0xFO4l0d_a or _0xaF75616a) * 0.96),
+				BackgroundTransparency = 1
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			if t then
+				t.Completed:Connect(function()
+					if not uiVisible and window.Parent then
+						window.Visible = false
+					end
+				end)
+			else
+				window.Visible = false
+			end
+		end
+	end
+	_0xS3.InputBegan:Connect(function(input, gameProcessed)
+		if gameProcessed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
+			if _0x34fFFEIO and _0x34fFFEIO.Parent then
+				local _, ok = _0xV()
+				if ok then
+					setUiVisible(not uiVisible)
+				end
+			end
 		end
 	end)
+	_0x0CFA85O9(_0x34fFFEIO, C, function()
+		setUiVisible(true)
+	end)
 end
-_0xBoot(_0xLaunchUI)
+_0xBoot(function(mul)
+	_0xLaunchUI(mul)
+end)
