@@ -2980,47 +2980,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		UDim2.new(0.38, -4, 0, 32)
 	)
 
-	local avatarInfoCard = Instance.new(_0xD(74))
-	avatarInfoCard.Size = UDim2.new(1, 0, 0, 74)
-	avatarInfoCard.Position = UDim2.new(0, 0, 0, 80)
-	avatarInfoCard.BackgroundColor3 = C.Surface
-	avatarInfoCard.BackgroundTransparency = 0
-	avatarInfoCard.BorderSizePixel = 0
-	avatarInfoCard.ZIndex = 6
-	avatarInfoCard.Parent = avatarView
-	local avCardCorner = Instance.new(_0xD(75))
-	avCardCorner.CornerRadius = UDim.new(0, 7)
-	avCardCorner.Parent = avatarInfoCard
-	local avCardStroke = Instance.new(_0xD(101))
-	avCardStroke.Color = C.Border
-	avCardStroke.Thickness = 1
-	avCardStroke.Parent = avatarInfoCard
-
-	local avInfoTitle = Instance.new(_0xD(69))
-	avInfoTitle.Size = UDim2.new(1, -16, 0, 20)
-	avInfoTitle.Position = UDim2.new(0, 8, 0, 6)
-	avInfoTitle.BackgroundTransparency = 1
-	avInfoTitle.Text = "Avatar Appearance Copier"
-	avInfoTitle.TextColor3 = C.Text
-	avInfoTitle.TextSize = 12
-	avInfoTitle.Font = Enum.Font.GothamMedium
-	avInfoTitle.TextXAlignment = Enum.TextXAlignment.Left
-	avInfoTitle.ZIndex = 7
-	avInfoTitle.Parent = avatarInfoCard
-
-	local avInfoDesc = Instance.new(_0xD(69))
-	avInfoDesc.Size = UDim2.new(1, -16, 0, 36)
-	avInfoDesc.Position = UDim2.new(0, 8, 0, 28)
-	avInfoDesc.BackgroundTransparency = 1
-	avInfoDesc.Text = "Applies outfits, clothing and colors while keeping body parts intact."
-	avInfoDesc.TextColor3 = C.Muted
-	avInfoDesc.TextSize = 10
-	avInfoDesc.Font = Enum.Font.Code
-	avInfoDesc.TextWrapped = true
-	avInfoDesc.TextXAlignment = Enum.TextXAlignment.Left
-	avInfoDesc.TextYAlignment = Enum.TextYAlignment.Top
-	avInfoDesc.ZIndex = 7
-	avInfoDesc.Parent = avatarInfoCard
 
 	local savedSkinUserId = nil
 	local selectedSkinUserId = nil
@@ -3191,7 +3150,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	local resetOwnSkinBtn = _0xedcbCF1B(
 		avatarView,
 		"Reset to own skin",
-		UDim2.new(0, 0, 0, 160),
+		UDim2.new(0, 0, 0, 264),
 		UDim2.new(1, 0, 0, 32)
 	)
 	resetOwnSkinBtn.MouseButton1Click:Connect(function()
@@ -3231,7 +3190,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	skinPreviewCard.BorderSizePixel = 0
 	skinPreviewCard.LayoutOrder = -2
 	skinPreviewCard.ZIndex = 6
-	skinPreviewCard.Parent = _0xD6llbD21
+	skinPreviewCard.Parent = avatarView
 	local skinPreviewCorner = Instance.new("UICorner")
 	skinPreviewCorner.CornerRadius = UDim.new(0, 7)
 	skinPreviewCorner.Parent = skinPreviewCard
@@ -3290,50 +3249,14 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			model.Name = "SkinPreviewModel"
 			model.Parent = skinWorld
 			previewModel = model
-			local root = model:FindFirstChild("HumanoidRootPart")
-			if root then model:PivotTo(CFrame.new(0, 0, 0)) end
-			local head = model:FindFirstChild("Head")
-			local focus = head and head.Position or Vector3.new(0, 2, 0)
-			skinCamera.CFrame = CFrame.new(focus + Vector3.new(0, 0, 7), focus)
+			model:PivotTo(CFrame.new(0, 0, 0))
+			local boxCFrame, boxSize = model:GetBoundingBox()
+			local focus = boxCFrame.Position + Vector3.new(0, boxSize.Y * 0.12, 0)
+			local distance = math.max(6, boxSize.Y * 1.15)
+			skinCamera.CFrame = CFrame.new(focus + Vector3.new(0, 0, distance), focus)
 		end)
 	end
 
-	local skinFilterBar = Instance.new("Frame")
-	skinFilterBar.Name = "SkinFilters"
-	skinFilterBar.Size = UDim2.new(1, 0, 0, 26)
-	skinFilterBar.BackgroundTransparency = 1
-	skinFilterBar.LayoutOrder = -1
-	skinFilterBar.ZIndex = 7
-	skinFilterBar.Parent = _0xD6llbD21
-	local function setSkinFilter(mode)
-		skinFilterMode = mode
-		for i, label in ipairs({"All", "Favorited"}) do
-			local b = skinFilterBar:FindFirstChild("Filter" .. i)
-			if b then
-				b.BackgroundColor3 = (mode == i) and C.RowEquipped or C.Surface
-				b.TextColor3 = (mode == i) and C.Accent or C.Text
-			end
-		end
-	end
-	for i, label in ipairs({"All", "Favorited"}) do
-		local b = Instance.new("TextButton")
-		b.Name = "Filter" .. i
-		b.Size = UDim2.new(0.5, -3, 1, 0)
-		b.Position = UDim2.new((i - 1) * 0.5, (i == 1) and 0 or 3, 0, 0)
-		b.BackgroundColor3 = (i == 1) and C.RowEquipped or C.Surface
-		b.BorderSizePixel = 0
-		b.Text = label
-		b.TextColor3 = (i == 1) and C.Accent or C.Text
-		b.TextSize = 11
-		b.Font = Enum.Font.GothamMedium
-		b.ZIndex = 8
-		b.Parent = skinFilterBar
-		local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 5); c.Parent = b
-		b.MouseButton1Click:Connect(function()
-			setSkinFilter(i)
-			_0x121alf_E(_0xlI78b4F8.Text)
-		end)
-	end
 
 	local function _0x21fCBII0()
 		for _, child in ipairs(_0xD6llbD21:GetChildren()) do
@@ -3353,7 +3276,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end
 	_0x121alf_E = function(queryStr)
 		for _, child in ipairs(_0xD6llbD21:GetChildren()) do
-			if child ~= skinPreviewCard and child ~= skinFilterBar and not child:IsA(_0xD(127)) and not child:IsA(_0xD(133)) then
+			if not child:IsA(_0xD(127)) and not child:IsA(_0xD(133)) then
 				child:Destroy()
 			end
 		end
@@ -3385,7 +3308,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				rs.Thickness = 1
 				rs.Parent = row
 				local lbl = Instance.new(_0xD(69))
-				lbl.Size = UDim2.new(1, -16, 1, 0)
+				lbl.Size = UDim2.new(1, -48, 1, 0)
 				lbl.Position = UDim2.new(0, 10, 0, 0)
 				lbl.BackgroundTransparency = 1
 				lbl.Text = plr.DisplayName .. _0xD(165) .. plr.Name .. ")"
@@ -3397,13 +3320,34 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				lbl.ZIndex = 7
 				lbl.Parent = row
 				local btn = Instance.new(_0xD(70))
-				btn.Size = UDim2.new(1, 0, 1, 0)
+				btn.Size = UDim2.new(1, -38, 1, 0)
+				btn.Position = UDim2.new(0, 0, 0, 0)
 				btn.BackgroundTransparency = 1
 				btn.Text = ""
 				btn.AutoButtonColor = false
 				btn.ClipsDescendants = true
 				btn.ZIndex = 9
 				btn.Parent = row
+
+				local favoriteBtn = Instance.new("TextButton")
+				favoriteBtn.Name = "FavoriteSkin"
+				favoriteBtn.Size = UDim2.new(0, 34, 1, 0)
+				favoriteBtn.Position = UDim2.new(1, -36, 0, 0)
+				favoriteBtn.BackgroundTransparency = 1
+				favoriteBtn.BorderSizePixel = 0
+				favoriteBtn.Text = isSkinFavorited(plr.UserId) and "★" or "☆"
+				favoriteBtn.TextColor3 = isSkinFavorited(plr.UserId) and C.Accent or C.Muted
+				favoriteBtn.TextSize = 17
+				favoriteBtn.Font = Enum.Font.GothamBold
+				favoriteBtn.ZIndex = 10
+				favoriteBtn.Parent = row
+				favoriteBtn.MouseButton1Click:Connect(function()
+					local _, execOk = _0xV()
+					if not execOk then return end
+					local added = toggleSkinFavorite(plr.UserId)
+					_0x77168AA0(added and ("Added " .. plr.Name .. " to favorites") or ("Removed " .. plr.Name .. " from favorites"), added and C.Accent or C.Muted)
+					_0x121alf_E(_0xlI78b4F8.Text)
+				end)
 				btn.MouseEnter:Connect(function()
 					if _0x04eDCe8C ~= plr then
 						_0x10_c8Dl4(row, 0.12, { BackgroundColor3 = C.RowHover })
@@ -3414,15 +3358,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 					if _0x04eDCe8C ~= plr then
 						_0x10_c8Dl4(row, 0.12, { BackgroundColor3 = C.Row })
 						_0x10_c8Dl4(rs, 0.12, { Color = C.Border })
-					end
-				end)
-				btn.InputBegan:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton2 and input.UserInputState == Enum.UserInputState.Begin then
-						local _, execOk = _0xV()
-						if not execOk then return end
-						local added = toggleSkinFavorite(plr.UserId)
-						_0x77168AA0(added and ("Favorited skin: " .. plr.Name) or ("Removed skin favorite: " .. plr.Name), added and C.Accent or C.Muted)
-						_0x121alf_E(_0xlI78b4F8.Text)
 					end
 				end)
 				btn.MouseButton1Click:Connect(function()
@@ -3445,7 +3380,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			empty.Name = "SkinEmptyState"
 			empty.Size = UDim2.new(1, -8, 0, 28)
 			empty.BackgroundTransparency = 1
-			empty.Text = (skinFilterMode == 2) and "No favorited skins yet (RMB to add)" or "No players found"
+			empty.Text = (skinFilterMode == 2) and "No favorites yet — press the star beside a player in Configurations" or "No players found"
 			empty.TextColor3 = C.Muted
 			empty.TextSize = 11
 			empty.Font = Enum.Font.Code
@@ -3536,11 +3471,12 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x77168AA0(hideHeadNick and "Head nickname hidden" or "Head nickname visible", hideHeadNick and C.Accent or C.Muted)
 	end)
 
-	createSubTabBar(_0x8el7cd4_, { "Avatar", "Configurations" }, function(mode)
+	createSubTabBar(_0x8el7cd4_, { "Avatar", "Configurations", "Favorited" }, function(mode)
 		avatarView.Visible = (mode == 1)
-		configsView.Visible = (mode == 2)
+		configsView.Visible = (mode == 2 or mode == 3)
+		skinFilterMode = (mode == 3) and 2 or 1
 		_0x9f0cFa11.searchBox = (mode == 1) and avatarTargetBox or _0xlI78b4F8
-		if mode == 2 then
+		if mode == 2 or mode == 3 then
 			_0x121alf_E(_0xlI78b4F8.Text)
 		end
 	end)
@@ -4231,7 +4167,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		avatarInputHolder.BackgroundColor3 = C.Surface
 		avatarTargetBox.TextColor3 = C.Text
 		avatarTargetBox.PlaceholderColor3 = C.Muted
-		avatarInfoCard.BackgroundColor3 = C.Surface
 		avCardStroke.Color = C.Border
 		avInfoTitle.TextColor3 = C.Text
 		avInfoDesc.TextColor3 = C.Muted
