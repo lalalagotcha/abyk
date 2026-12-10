@@ -1229,19 +1229,19 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			Danger = Color3.fromRGB(212, 86, 86)
 		},
 		Light = {
-			Canvas = Color3.fromRGB(244, 245, 248),
-			Sidebar = Color3.fromRGB(234, 236, 241),
-			Surface = Color3.fromRGB(255, 255, 255),
-			Row = Color3.fromRGB(226, 229, 236),
-			RowHover = Color3.fromRGB(214, 218, 228),
-			RowEquipped = Color3.fromRGB(212, 238, 228),
-			Border = Color3.fromRGB(200, 204, 214),
-			BorderLight = Color3.fromRGB(172, 178, 192),
-			Text = Color3.fromRGB(24, 26, 32),
-			Muted = Color3.fromRGB(100, 106, 120),
-			Accent = Color3.fromRGB(46, 152, 114),
-			AccentSoft = Color3.fromRGB(165, 218, 198),
-			Danger = Color3.fromRGB(212, 74, 74)
+			Canvas = Color3.fromRGB(240, 242, 247),
+			Sidebar = Color3.fromRGB(226, 230, 238),
+			Surface = Color3.fromRGB(248, 250, 253),
+			Row = Color3.fromRGB(214, 219, 229),
+			RowHover = Color3.fromRGB(198, 205, 218),
+			RowEquipped = Color3.fromRGB(194, 232, 217),
+			Border = Color3.fromRGB(168, 175, 190),
+			BorderLight = Color3.fromRGB(134, 143, 162),
+			Text = Color3.fromRGB(16, 18, 24),
+			Muted = Color3.fromRGB(72, 78, 92),
+			Accent = Color3.fromRGB(26, 132, 96),
+			AccentSoft = Color3.fromRGB(142, 206, 182),
+			Danger = Color3.fromRGB(192, 54, 54)
 		}
 	}
 	local C = {}
@@ -1252,6 +1252,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	local uiState = {
 		theme = "Dark",
 		particlesEnabled = true,
+		auraShifting = false,
 		customBgColor = nil,
 		bgImageId = "",
 		bgImageTransp = 0.72
@@ -1286,6 +1287,15 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	winStroke.Color = C.Border
 	winStroke.Thickness = 1
 	winStroke.Parent = window
+	local winGrad = Instance.new("UIGradient")
+	winGrad.Rotation = 35
+	winGrad.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.94),
+		NumberSequenceKeypoint.new(0.5, 1),
+		NumberSequenceKeypoint.new(1, 0.94)
+	})
+	winGrad.Parent = window
+
 	local shadow = Instance.new(_0xD(72))
 	shadow.Name = _0xD(120)
 	shadow.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -2319,13 +2329,13 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	local _0x3l58EAA9 = Instance.new(_0xD(69))
 	_0x3l58EAA9.Size = UDim2.new(1, -16, 0, 18)
 	_0x3l58EAA9.Position = UDim2.new(0, 8, 1, -22)
-	_0x3l58EAA9.BackgroundColor3 = Color3.fromRGB(13, 13, 16)
-	_0x3l58EAA9.BackgroundTransparency = 0.25
+	_0x3l58EAA9.BackgroundColor3 = C.Sidebar
+	_0x3l58EAA9.BackgroundTransparency = 0.15
 	_0x3l58EAA9.Text = _0xD(149)
-	_0x3l58EAA9.TextColor3 = C.Muted
+	_0x3l58EAA9.TextColor3 = C.Text
 	_0x3l58EAA9.TextSize = 10
 	_0x3l58EAA9.Font = Enum.Font.Code
-	_0x3l58EAA9.ZIndex = 8
+	_0x3l58EAA9.ZIndex = 9
 	_0x3l58EAA9.Parent = _0xa6cE3335
 	local capeBadgeCorner = Instance.new(_0xD(75))
 	capeBadgeCorner.CornerRadius = UDim.new(0, 4)
@@ -2340,8 +2350,17 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			item.isActive = isActive
 			_0x10_c8Dl4(item.row, 0.14, { BackgroundColor3 = isActive and C.RowEquipped or C.Row })
 			_0x10_c8Dl4(item.stroke, 0.14, { Color = isActive and C.Accent or C.Border })
+			if item.nameLbl and item.nameLbl.Parent then
+				item.nameLbl.TextColor3 = C.Text
+				item.nameLbl.TextTransparency = 0
+			end
+			if item.idLbl and item.idLbl.Parent then
+				item.idLbl.TextColor3 = C.Muted
+				item.idLbl.TextTransparency = 0
+			end
 			item.statusLbl.Text = isActive and _0xD(140) or _0xD(141)
-			item.statusLbl.TextColor3 = isActive and C.Accent or C.Muted
+			item.statusLbl.TextColor3 = isActive and C.Accent or C.Text
+			item.statusLbl.TextTransparency = 0
 		end
 	end
 
@@ -2387,8 +2406,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			_0x7O01Cf_A.CFrame = CFrame.lookAt(Vector3.new(0.75, 1.1, 7.6), Vector3.new(0, 0.2, 0))
 		end
 		local texText = string.match(_0xl107ElEf.textureId, _0xD(151)) or _0xl107ElEf.textureId
+		_0x3l58EAA9.BackgroundColor3 = C.Sidebar
 		_0x3l58EAA9.Text = _0xD(152) .. texText .. _0xD(153) .. (_0xl107ElEf.equipped and _0xD(140) or _0xD(154))
-		_0x3l58EAA9.TextColor3 = _0xl107ElEf.equipped and C.Accent or C.Muted
+		_0x3l58EAA9.TextColor3 = _0xl107ElEf.equipped and C.Accent or C.Text
+		_0x3l58EAA9.TextTransparency = 0
 		refreshCapePresetRows()
 	end
 	_0xl107ElEf.onStateChanged = _0x7eIbb_55
@@ -2505,46 +2526,51 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				rs.Parent = row
 
 				local nameLbl = Instance.new(_0xD(69))
-				nameLbl.Size = UDim2.new(1, -90, 0, 18)
+				nameLbl.Size = UDim2.new(1, -96, 0, 18)
 				nameLbl.Position = UDim2.new(0, 10, 0, 4)
 				nameLbl.BackgroundTransparency = 1
-				nameLbl.Text = item.name
+				nameLbl.Text = tostring(item.name)
 				nameLbl.TextColor3 = C.Text
+				nameLbl.TextTransparency = 0
 				nameLbl.TextSize = 12
 				nameLbl.Font = Enum.Font.GothamMedium
 				nameLbl.TextXAlignment = Enum.TextXAlignment.Left
 				nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-				nameLbl.ZIndex = 7
+				nameLbl.ZIndex = 8
 				nameLbl.Parent = row
 
 				local idLbl = Instance.new(_0xD(69))
-				idLbl.Size = UDim2.new(1, -90, 0, 14)
+				idLbl.Size = UDim2.new(1, -96, 0, 14)
 				idLbl.Position = UDim2.new(0, 10, 0, 22)
 				idLbl.BackgroundTransparency = 1
 				idLbl.Text = "ID: " .. tostring(string.match(item.textureId, "%d+") or item.textureId)
 				idLbl.TextColor3 = C.Muted
+				idLbl.TextTransparency = 0
 				idLbl.TextSize = 10
 				idLbl.Font = Enum.Font.Code
 				idLbl.TextXAlignment = Enum.TextXAlignment.Left
 				idLbl.TextTruncate = Enum.TextTruncate.AtEnd
-				idLbl.ZIndex = 7
+				idLbl.ZIndex = 8
 				idLbl.Parent = row
 
 				local statusLbl = Instance.new(_0xD(69))
-				statusLbl.Size = UDim2.new(0, 68, 1, 0)
-				statusLbl.Position = UDim2.new(1, -76, 0, 0)
+				statusLbl.Size = UDim2.new(0, 72, 1, 0)
+				statusLbl.Position = UDim2.new(1, -80, 0, 0)
 				statusLbl.BackgroundTransparency = 1
 				statusLbl.Text = _0xD(141)
-				statusLbl.TextColor3 = C.Muted
+				statusLbl.TextColor3 = C.Text
+				statusLbl.TextTransparency = 0
 				statusLbl.TextSize = 11
 				statusLbl.Font = Enum.Font.Code
 				statusLbl.TextXAlignment = Enum.TextXAlignment.Right
-				statusLbl.ZIndex = 7
+				statusLbl.ZIndex = 8
 				statusLbl.Parent = row
 
 				local rowEntry = {
 					row = row,
 					stroke = rs,
+					nameLbl = nameLbl,
+					idLbl = idLbl,
 					statusLbl = statusLbl,
 					rawId = item.textureId,
 					isActive = false
@@ -2999,7 +3025,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	local settingsPanel = Instance.new(_0xD(74))
 	settingsPanel.Name = "CustomizationPanel"
 	settingsPanel.AnchorPoint = Vector2.new(0.5, 0.5)
-	settingsPanel.Size = UDim2.new(0, 326, 0, 274)
+	settingsPanel.Size = UDim2.new(0, 326, 0, 296)
 	settingsPanel.Position = UDim2.new(0.5, 0, 0.5, 8)
 	settingsPanel.BackgroundColor3 = C.Sidebar
 	settingsPanel.BackgroundTransparency = 0.03
@@ -3066,7 +3092,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 	-- Theme Switcher (Dark / Light)
 	local themeLabel = Instance.new(_0xD(69))
-	themeLabel.Size = UDim2.new(0, 90, 0, 26)
+	themeLabel.Size = UDim2.new(0, 90, 0, 24)
 	themeLabel.Position = UDim2.new(0, 0, 0, 0)
 	themeLabel.BackgroundTransparency = 1
 	themeLabel.Text = "Theme"
@@ -3078,7 +3104,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	themeLabel.Parent = spBody
 
 	local darkThemeBtn = Instance.new(_0xD(70))
-	darkThemeBtn.Size = UDim2.new(0, 98, 0, 26)
+	darkThemeBtn.Size = UDim2.new(0, 98, 0, 24)
 	darkThemeBtn.Position = UDim2.new(1, -202, 0, 0)
 	darkThemeBtn.BackgroundColor3 = C.RowEquipped
 	darkThemeBtn.Text = "Dark"
@@ -3093,7 +3119,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	dtc.Parent = darkThemeBtn
 
 	local lightThemeBtn = Instance.new(_0xD(70))
-	lightThemeBtn.Size = UDim2.new(0, 98, 0, 26)
+	lightThemeBtn.Size = UDim2.new(0, 98, 0, 24)
 	lightThemeBtn.Position = UDim2.new(1, -98, 0, 0)
 	lightThemeBtn.BackgroundColor3 = C.Row
 	lightThemeBtn.Text = "Light"
@@ -3107,12 +3133,12 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	ltc.CornerRadius = UDim.new(0, 6)
 	ltc.Parent = lightThemeBtn
 
-	-- Particles Toggle
+	-- Particles & Chroma Aura Toggles
 	local partLabel = Instance.new(_0xD(69))
-	partLabel.Size = UDim2.new(0, 160, 0, 26)
-	partLabel.Position = UDim2.new(0, 0, 0, 34)
+	partLabel.Size = UDim2.new(0, 120, 0, 24)
+	partLabel.Position = UDim2.new(0, 0, 0, 28)
 	partLabel.BackgroundTransparency = 1
-	partLabel.Text = "Background Particles"
+	partLabel.Text = "Particles"
 	partLabel.TextColor3 = C.Text
 	partLabel.TextSize = 11
 	partLabel.Font = Enum.Font.GothamMedium
@@ -3121,12 +3147,12 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	partLabel.Parent = spBody
 
 	local partToggleBtn = Instance.new(_0xD(70))
-	partToggleBtn.Size = UDim2.new(0, 98, 0, 26)
-	partToggleBtn.Position = UDim2.new(1, -98, 0, 34)
+	partToggleBtn.Size = UDim2.new(0, 64, 0, 24)
+	partToggleBtn.Position = UDim2.new(0, 84, 0, 28)
 	partToggleBtn.BackgroundColor3 = C.RowEquipped
 	partToggleBtn.Text = "ON"
 	partToggleBtn.TextColor3 = C.Accent
-	partToggleBtn.TextSize = 11
+	partToggleBtn.TextSize = 10
 	partToggleBtn.Font = Enum.Font.Code
 	partToggleBtn.AutoButtonColor = false
 	partToggleBtn.ZIndex = 34
@@ -3135,10 +3161,25 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	ptc.CornerRadius = UDim.new(0, 6)
 	ptc.Parent = partToggleBtn
 
+	local auraToggleBtn = Instance.new(_0xD(70))
+	auraToggleBtn.Size = UDim2.new(0, 148, 0, 24)
+	auraToggleBtn.Position = UDim2.new(1, -148, 0, 28)
+	auraToggleBtn.BackgroundColor3 = C.Row
+	auraToggleBtn.Text = "Chroma Shift: OFF"
+	auraToggleBtn.TextColor3 = C.Muted
+	auraToggleBtn.TextSize = 10
+	auraToggleBtn.Font = Enum.Font.Code
+	auraToggleBtn.AutoButtonColor = false
+	auraToggleBtn.ZIndex = 34
+	auraToggleBtn.Parent = spBody
+	local atc = Instance.new(_0xD(75))
+	atc.CornerRadius = UDim.new(0, 6)
+	atc.Parent = auraToggleBtn
+
 	-- Circular Color Wheel for Window Background
 	local wheelSectionLbl = Instance.new(_0xD(69))
 	wheelSectionLbl.Size = UDim2.new(1, 0, 0, 18)
-	wheelSectionLbl.Position = UDim2.new(0, 0, 0, 68)
+	wheelSectionLbl.Position = UDim2.new(0, 0, 0, 58)
 	wheelSectionLbl.BackgroundTransparency = 1
 	wheelSectionLbl.Text = "Background Color Wheel & Brightness"
 	wheelSectionLbl.TextColor3 = C.Muted
@@ -3150,12 +3191,11 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 	local wheelContainer = Instance.new(_0xD(74))
 	wheelContainer.Size = UDim2.new(0, 88, 0, 88)
-	wheelContainer.Position = UDim2.new(0, 2, 0, 90)
+	wheelContainer.Position = UDim2.new(0, 2, 0, 80)
 	wheelContainer.BackgroundTransparency = 1
 	wheelContainer.ZIndex = 34
 	wheelContainer.Parent = spBody
 
-	-- Procedural smooth circular HSV color wheel (no external asset dependency)
 	local WHEEL_SLICES = 36
 	local WHEEL_RINGS = 3
 	for ring = 1, WHEEL_RINGS do
@@ -3217,7 +3257,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	-- Brightness / Value Bar + Preview + Reset
 	local valBar = Instance.new(_0xD(74))
 	valBar.Size = UDim2.new(0, 16, 0, 84)
-	valBar.Position = UDim2.new(0, 100, 0, 92)
+	valBar.Position = UDim2.new(0, 100, 0, 82)
 	valBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	valBar.BorderSizePixel = 0
 	valBar.ZIndex = 35
@@ -3248,7 +3288,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 	local colorPreviewBox = Instance.new(_0xD(74))
 	colorPreviewBox.Size = UDim2.new(0, 174, 0, 26)
-	colorPreviewBox.Position = UDim2.new(0, 128, 0, 92)
+	colorPreviewBox.Position = UDim2.new(0, 128, 0, 82)
 	colorPreviewBox.BackgroundColor3 = C.Canvas
 	colorPreviewBox.BorderSizePixel = 0
 	colorPreviewBox.ZIndex = 35
@@ -3275,10 +3315,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 	local resetBgColorBtn = Instance.new(_0xD(70))
 	resetBgColorBtn.Size = UDim2.new(0, 174, 0, 24)
-	resetBgColorBtn.Position = UDim2.new(0, 128, 0, 124)
+	resetBgColorBtn.Position = UDim2.new(0, 128, 0, 114)
 	resetBgColorBtn.BackgroundColor3 = C.Row
 	resetBgColorBtn.Text = "Reset Background Color"
-	resetBgColorBtn.TextColor3 = C.Muted
+	resetBgColorBtn.TextColor3 = C.Text
 	resetBgColorBtn.TextSize = 10
 	resetBgColorBtn.Font = Enum.Font.GothamMedium
 	resetBgColorBtn.AutoButtonColor = false
@@ -3290,7 +3330,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 	local bgOpacitySliderLbl = Instance.new(_0xD(69))
 	bgOpacitySliderLbl.Size = UDim2.new(0, 174, 0, 20)
-	bgOpacitySliderLbl.Position = UDim2.new(0, 128, 0, 154)
+	bgOpacitySliderLbl.Position = UDim2.new(0, 128, 0, 144)
 	bgOpacitySliderLbl.BackgroundTransparency = 1
 	bgOpacitySliderLbl.Text = "Image Opacity: 28%"
 	bgOpacitySliderLbl.TextColor3 = C.Muted
@@ -3352,7 +3392,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	clearBgImgBtn.Position = UDim2.new(1, -50, 1, -30)
 	clearBgImgBtn.BackgroundColor3 = C.Row
 	clearBgImgBtn.Text = "Clear"
-	clearBgImgBtn.TextColor3 = C.Muted
+	clearBgImgBtn.TextColor3 = C.Text
 	clearBgImgBtn.TextSize = 11
 	clearBgImgBtn.Font = Enum.Font.GothamMedium
 	clearBgImgBtn.AutoButtonColor = false
@@ -3376,16 +3416,16 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		brand.TextColor3 = C.Text
 		sectionTag.TextColor3 = C.Muted
 		_0x779l749c.BackgroundColor3 = C.Row
-		_0x779l749c.TextColor3 = C.Muted
+		_0x779l749c.TextColor3 = C.Text
 		_0xl0D_BFef.BackgroundColor3 = C.Row
-		_0xl0D_BFef.TextColor3 = C.Muted
+		_0xl0D_BFef.TextColor3 = C.Text
 		_0xce7BDdcl.BackgroundColor3 = C.Sidebar
 		sideLine.BackgroundColor3 = C.Border
 		_0x6AcECD3d.BackgroundColor3 = C.Surface
 		ucStroke.Color = C.Border
 		_0xfO823dO0.BackgroundColor3 = C.Canvas
 		_0xDCedFl42.TextColor3 = C.Text
-		gearIcon.TextColor3 = C.Muted
+		gearIcon.TextColor3 = C.Text
 		_0x0d1bFA5E.TextColor3 = C.Muted
 		_0x3_bDO159.TextColor3 = C.Muted
 
@@ -3393,7 +3433,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		spStroke.Color = C.BorderLight
 		spTitle.TextColor3 = C.Text
 		spClose.BackgroundColor3 = C.Row
-		spClose.TextColor3 = C.Muted
+		spClose.TextColor3 = C.Text
 		spLine.BackgroundColor3 = C.Border
 		themeLabel.TextColor3 = C.Text
 		partLabel.TextColor3 = C.Text
@@ -3402,7 +3442,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		cpbs.Color = C.Border
 		colorHexLbl.TextColor3 = C.Text
 		resetBgColorBtn.BackgroundColor3 = C.Row
-		resetBgColorBtn.TextColor3 = C.Muted
+		resetBgColorBtn.TextColor3 = C.Text
 		bgOpacitySliderLbl.TextColor3 = C.Muted
 		bgImgInputHolder.BackgroundColor3 = C.Surface
 		biis.Color = C.Border
@@ -3411,17 +3451,22 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		applyBgImgBtn.BackgroundColor3 = C.Row
 		applyBgImgBtn.TextColor3 = C.Accent
 		clearBgImgBtn.BackgroundColor3 = C.Row
-		clearBgImgBtn.TextColor3 = C.Muted
+		clearBgImgBtn.TextColor3 = C.Text
 
 		local isDark = (uiState.theme == "Dark")
 		darkThemeBtn.BackgroundColor3 = isDark and C.RowEquipped or C.Row
-		darkThemeBtn.TextColor3 = isDark and C.Accent or C.Muted
+		darkThemeBtn.TextColor3 = isDark and C.Accent or C.Text
 		lightThemeBtn.BackgroundColor3 = (not isDark) and C.RowEquipped or C.Row
-		lightThemeBtn.TextColor3 = (not isDark) and C.Accent or C.Muted
+		lightThemeBtn.TextColor3 = (not isDark) and C.Accent or C.Text
 
 		partToggleBtn.BackgroundColor3 = uiState.particlesEnabled and C.RowEquipped or C.Row
 		partToggleBtn.Text = uiState.particlesEnabled and "ON" or "OFF"
-		partToggleBtn.TextColor3 = uiState.particlesEnabled and C.Accent or C.Muted
+		partToggleBtn.TextColor3 = uiState.particlesEnabled and C.Accent or C.Text
+
+		auraToggleBtn.BackgroundColor3 = uiState.auraShifting and C.RowEquipped or C.Row
+		auraToggleBtn.Text = uiState.auraShifting and "Chroma Shift: ON" or "Chroma Shift: OFF"
+		auraToggleBtn.TextColor3 = uiState.auraShifting and C.Accent or C.Text
+
 		if particleCtrl then
 			particleCtrl.setEnabled(uiState.particlesEnabled)
 			particleCtrl.setColor(C.Accent)
@@ -3449,11 +3494,30 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x8eb41_7a(_0xd8f5A5dc.Text)
 		renderAvailableCapes(capeSearchBox.Text)
 		_0x121alf_E(_0xlI78b4F8.Text)
+		_0x7eIbb_55()
 		_0xBC2OOb_0()
 		for _, t in ipairs(tabs) do
 			t.opacities = _0x3EaBf4lB(t.page)
 		end
 	end
+
+	-- Subtle Chroma Shift effect for accent highlights when enabled
+	local chromaPhase = 0
+	_0xS6.RenderStepped:Connect(function(dt)
+		if not _0x34fFFEIO.Parent or not uiState.auraShifting then
+			return
+		end
+		chromaPhase = (chromaPhase + dt * 0.22) % 1
+		local shiftCol = Color3.fromHSV(chromaPhase, 0.55, (uiState.theme == "Light") and 0.65 or 0.95)
+		pulseDot.BackgroundColor3 = shiftCol
+		winStroke.Color = shiftCol
+		if particleCtrl then
+			particleCtrl.setColor(shiftCol)
+		end
+		for _, t in ipairs(tabs) do
+			t.bar.BackgroundColor3 = shiftCol
+		end
+	end)
 
 	local wheelHue, wheelSat, wheelVal = 0.45, 0.35, 0.12
 	local function updateWheelColor()
@@ -3470,31 +3534,29 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 	local draggingWheel = false
 	local function processWheelInput(inputPos)
-		local guiInset = _0xS7:GetGuiInset()
 		local absPos = wheelContainer.AbsolutePosition
 		local absSize = wheelContainer.AbsoluteSize
 		local cx = absPos.X + absSize.X * 0.5
 		local cy = absPos.Y + absSize.Y * 0.5
 		local dx = inputPos.X - cx
-		local dy = (inputPos.Y - guiInset.Y) - cy
-		local radius = absSize.X * 0.5
+		local dy = inputPos.Y - cy
+		local radius = math.max(absSize.X, absSize.Y) * 0.5
 		local dist = math.sqrt(dx * dx + dy * dy)
 		local clampedDist = math.min(dist, radius)
 		local angle = math.atan2(dy, dx)
 		wheelHue = (angle / (math.pi * 2)) % 1
-		wheelSat = math.clamp(clampedDist / radius, 0, 1)
-		local normX = 0.5 + (math.cos(angle) * clampedDist) / absSize.X
-		local normY = 0.5 + (math.sin(angle) * clampedDist) / absSize.Y
+		wheelSat = math.clamp(clampedDist / math.max(radius, 1), 0, 1)
+		local normX = 0.5 + (math.cos(angle) * clampedDist) / math.max(absSize.X, 1)
+		local normY = 0.5 + (math.sin(angle) * clampedDist) / math.max(absSize.Y, 1)
 		wheelCursor.Position = UDim2.new(normX, 0, normY, 0)
 		updateWheelColor()
 	end
 
 	local draggingVal = false
 	local function processValInput(inputPos)
-		local guiInset = _0xS7:GetGuiInset()
 		local absPos = valBar.AbsolutePosition
 		local absSize = valBar.AbsoluteSize
-		local relY = math.clamp(((inputPos.Y - guiInset.Y) - absPos.Y) / math.max(absSize.Y, 1), 0, 1)
+		local relY = math.clamp((inputPos.Y - absPos.Y) / math.max(absSize.Y, 1), 0, 1)
 		wheelVal = 1 - relY
 		valKnob.Position = UDim2.new(0, -2, relY, -2)
 		updateWheelColor()
@@ -3530,6 +3592,18 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		uiState.particlesEnabled = not uiState.particlesEnabled
 		applyThemeAndStyle()
 		_0x77168AA0(uiState.particlesEnabled and "Particles enabled" or "Particles disabled", C.Accent)
+	end)
+	auraToggleBtn.MouseButton1Click:Connect(function()
+		_0xd4IE098d(auraToggleBtn, C.Accent)
+		uiState.auraShifting = not uiState.auraShifting
+		if not uiState.auraShifting then
+			applyThemeAndStyle()
+		else
+			auraToggleBtn.BackgroundColor3 = C.RowEquipped
+			auraToggleBtn.Text = "Chroma Shift: ON"
+			auraToggleBtn.TextColor3 = C.Accent
+		end
+		_0x77168AA0(uiState.auraShifting and "Chroma shift enabled" or "Chroma shift disabled", C.Accent)
 	end)
 	resetBgColorBtn.MouseButton1Click:Connect(function()
 		_0xd4IE098d(resetBgColorBtn, C.Accent)
@@ -3605,43 +3679,38 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		toggleSettingsDrawer(false)
 	end)
 
-	-- === Window Corner Resize Handle ===
+	-- === Invisible Window Corner Resize Handle (Corner-safe) ===
 	local currentWinW = _0xD2aF29ac
 	local currentWinH = _0xaF75616a
-	local MIN_W, MAX_W = 380, 920
-	local MIN_H, MAX_H = 250, 700
+	local MIN_W, MAX_W = 420, 920
+	local MIN_H, MAX_H = 290, 700
 	local collapsed = false
 
 	local resizeHandle = Instance.new(_0xD(70))
 	resizeHandle.Name = "ResizeHandle"
-	resizeHandle.Size = UDim2.new(0, 16, 0, 16)
-	resizeHandle.Position = UDim2.new(1, -16, 1, -16)
-	resizeHandle.BackgroundColor3 = C.BorderLight
-	resizeHandle.BackgroundTransparency = 0.65
-	resizeHandle.Text = "◢"
-	resizeHandle.TextColor3 = C.Muted
-	resizeHandle.TextSize = 11
-	resizeHandle.Font = Enum.Font.Code
+	resizeHandle.Size = UDim2.new(0, 18, 0, 18)
+	resizeHandle.Position = UDim2.new(1, -18, 1, -18)
+	resizeHandle.BackgroundTransparency = 1
+	resizeHandle.Text = ""
 	resizeHandle.AutoButtonColor = false
 	resizeHandle.ZIndex = 25
-	resizeHandle.Parent = clip
+	resizeHandle.Parent = _0x34fFFEIO
 
-	local rhCorner = Instance.new(_0xD(75))
-	rhCorner.CornerRadius = UDim.new(0, 4)
-	rhCorner.Parent = resizeHandle
+	local function syncResizeHandlePosition()
+		local wPos = window.AbsolutePosition
+		local wSize = window.AbsoluteSize
+		resizeHandle.Position = UDim2.new(0, wPos.X + wSize.X - 18, 0, wPos.Y + wSize.Y - 18)
+		resizeHandle.Visible = window.Visible and (not collapsed)
+	end
+
+	window:GetPropertyChangedSignal("AbsolutePosition"):Connect(syncResizeHandlePosition)
+	window:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncResizeHandlePosition)
+	window:GetPropertyChangedSignal("Visible"):Connect(syncResizeHandlePosition)
 
 	local resizing = false
 	local resizeStart = Vector2.zero
 	local startSize = Vector2.zero
 
-	resizeHandle.MouseEnter:Connect(function()
-		_0x10_c8Dl4(resizeHandle, 0.12, { BackgroundTransparency = 0.25, TextColor3 = C.Accent })
-	end)
-	resizeHandle.MouseLeave:Connect(function()
-		if not resizing then
-			_0x10_c8Dl4(resizeHandle, 0.12, { BackgroundTransparency = 0.65, TextColor3 = C.Muted })
-		end
-	end)
 	resizeHandle.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not collapsed then
 			resizing = true
@@ -3655,9 +3724,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			if resizing and not collapsed then
 				local dx = input.Position.X - resizeStart.X
 				local dy = input.Position.Y - resizeStart.Y
-				currentWinW = math.clamp(startSize.X + dx, MIN_W, MAX_W)
-				currentWinH = math.clamp(startSize.Y + dy, MIN_H, MAX_H)
+				currentWinW = math.floor(math.clamp(startSize.X + dx, MIN_W, MAX_W) + 0.5)
+				currentWinH = math.floor(math.clamp(startSize.Y + dy, MIN_H, MAX_H) + 0.5)
 				window.Size = UDim2.new(0, currentWinW, 0, currentWinH)
+				syncResizeHandlePosition()
 			elseif draggingWheel then
 				processWheelInput(input.Position)
 			elseif draggingVal then
@@ -3667,10 +3737,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end)
 	_0xS3.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			if resizing then
-				resizing = false
-				_0x10_c8Dl4(resizeHandle, 0.12, { BackgroundTransparency = 0.65, TextColor3 = C.Muted })
-			end
+			resizing = false
 			draggingWheel = false
 			draggingVal = false
 		end
@@ -3705,6 +3772,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			local _, ok = _0xV()
 			if _0x34fFFEIO.Parent and ok then
 				window.Visible = not window.Visible
+				syncResizeHandlePosition()
 			end
 		elseif input.KeyCode == Enum.KeyCode.F then
 			if window.Visible and not collapsed and _0x1d22ed7l and _0x1d22ed7l.searchBox then
@@ -3726,9 +3794,11 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		if not ok then return end
 		window.Visible = true
 		window.Position = UDim2.new(0.5, -currentWinW / 2, 0.5, -currentWinH / 2 + 10)
-		_0x10_c8Dl4(window, 0.22, {
+		local openTween = _0x10_c8Dl4(window, 0.22, {
 			Position = UDim2.new(0.5, -currentWinW / 2, 0.5, -currentWinH / 2)
 		})
+		openTween.Completed:Connect(syncResizeHandlePosition)
+		syncResizeHandlePosition()
 	end)
 end
 local _0xa1aBCcaa = {}
