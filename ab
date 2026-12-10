@@ -4261,9 +4261,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	bgImgApplyBtn.AutoButtonColor = false
 	bgImgApplyBtn.ZIndex = 35
 	bgImgApplyBtn.Parent = bgImgRow
-	local b iac = Instance.new(_0xD(75))
-	b iac.CornerRadius = UDim.new(0, 5)
-	b iac.Parent = bgImgApplyBtn
+	local biac = Instance.new(_0xD(75))
+	biac.CornerRadius = UDim.new(0, 5)
+	biac.Parent = bgImgApplyBtn
 
 	local transpRow = Instance.new(_0xD(74))
 	transpRow.Size = UDim2.new(1, 0, 0, 26)
