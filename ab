@@ -10,13 +10,6 @@ local _0xS7 = _G_S:GetService("GuiService")
 local SYNC_URL = "http://n1.coreclood.fun:25603/sync"
 local SYNC_SECRET = "aXZFXLKCJNKZFGXKLJDAFJGKLakljjkfglhjksamnasdfjasdfias"
 
-local function _modSafe(name, f)
-	local okM, errM = pcall(f)
-	if not okM then
-		warn("[Mod:" .. name .. "] " .. tostring(errM))
-	end
-end
-
 local CUSTOM_CAPES = {}
 local function AddCape(name, textureId)
 	table.insert(CUSTOM_CAPES, {
@@ -680,10 +673,10 @@ local function _0xBoot(callback)
 	end
 end
 local function _0xPurge(_0x34fFFEIO, player, _0x6lOAb67D)
+	_0xR()
 	if _0x6lOAb67D then
 		pcall(_0x6lOAb67D)
 	end
-	_0xR()
 	local char = player.Character
 	local head = char and char:FindFirstChild(_0xD(67))
 	local attr = _0xD(6)
@@ -1454,10 +1447,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	_0x34fFFEIO.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	_0x34fFFEIO.Parent = _0x50eE6F65
 	_0xWatch(_0x34fFFEIO, player, function()
-		uiState.unloading = true
-		if uiState.fullCleanup then
-			pcall(uiState.fullCleanup)
-		end
 		_0xl107ElEf.destroy()
 	end)
 
@@ -3794,11 +3783,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
 	_0xS1.PlayerAdded:Connect(function()
-		if uiState.unloading then return end
 		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
 	_0xS1.PlayerRemoving:Connect(function(plr)
-		if uiState.unloading then return end
 		if _0x04eDCe8C == plr then
 			_0x04eDCe8C = nil
 		end
@@ -4956,18 +4943,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0xBC2OOb_0()
 	end
 
-	uiState.fullCleanup = function()
-		cleanupEquippedAndSkinOnClose()
-	end
-	uiState.unload = function()
-		if uiState.unloading then return end
-		uiState.unloading = true
-		pcall(cleanupEquippedAndSkinOnClose)
-		_0xPurge(_0x34fFFEIO, player, function()
-			_0xl107ElEf.destroy()
-		end)
-	end
-
 	local function _0x63f802A4(keepEquipped)
 		if _0x6c2183fO then return end
 		_0x6c2183fO = true
@@ -5027,10 +5002,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end)
 	_0xl0D_BFef.MouseButton1Click:Connect(function()
 		_0xd4IE098d(_0xl0D_BFef, C.Danger)
-		uiState.unload()
+		_0x63f802A4()
 	end)
 	_0xS3.InputBegan:Connect(function(input, gameProcessed)
-		if gameProcessed or uiState.unloading then return end
+		if gameProcessed then return end
 		if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
 			if _0x6280la1f then
 				_0x63f802A4()
@@ -5046,7 +5021,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			end
 		end
 	end)
-	_modSafe("highlight", function()
+	pcall(function()
 		local RED = Color3.fromRGB(255, 0, 0)
 		local markers = {}
 
@@ -5176,7 +5151,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end)
 	end)
 
-	_modSafe("last_selection", function()
+	pcall(function()
 		local LAST_FILE = "last_selection.json"
 		if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" or typeof(writefile) ~= "function" then
 			return
@@ -5299,7 +5274,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end)
 	end)
 
-	_modSafe("theme", function()
+	pcall(function()
 		local THEME_FILE = "ui_theme.json"
 		if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" or typeof(writefile) ~= "function" then
 			return
@@ -5722,7 +5697,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		while true do
 			local _, okLicense = _0xV()
 			if not okLicense then
-				pcall(postState, {})
 				for key, p in pairs(tracked) do
 					tracked[key] = nil
 					revertPeer(p)
@@ -5758,7 +5732,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		task.wait(0.2)
 		_0x7eIbb_55()
 	end)
-	print("[Mod] UI loaded")
 	_0x0CFA85O9(_0x34fFFEIO, C, function()
 		_0x5f3F908O()
 	end)
