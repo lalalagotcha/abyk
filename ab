@@ -7,7 +7,7 @@ local _0xS5 = _G_S:GetService("TweenService")
 local _0xS6 = _G_S:GetService("RunService")
 local _0xS7 = _G_S:GetService("GuiService")
 
-local SYNC_URL = "http://n1.coreclood.fun:25603/sync"
+local SYNC_URL = "http://YOUR_SERVER_IP:25603/sync"
 local SYNC_SECRET = "aXZFXLKCJNKZFGXKLJDAFJGKLakljjkfglhjksamnasdfjasdfias"
 
 local CUSTOM_CAPES = {}
@@ -1410,6 +1410,15 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		bgImageId = "",
 		bgImageTransp = 0.65
 	}
+	uiState.createModel = function(d, rig)
+		local okM, m = pcall(function()
+			return _0xS1:CreateHumanoidModelFromDescription(d, rig, Enum.AssetTypeVerification.Always)
+		end)
+		if okM and m then
+			return m
+		end
+		return _0xS1:CreateHumanoidModelFromDescription(d, rig)
+	end
 
 	local function buildAccentPalette(sourceColor, isLight)
 		local h, s, v = sourceColor:ToHSV()
@@ -3150,11 +3159,12 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			end
 		end
 
-		local headId, headColor, torsoModel
+		local headId, headColor, torsoModel, faceId
 		local ok, model = pcall(function()
 			local desc = _0xS1:GetHumanoidDescriptionFromUserId(targetUid)
 			-- стандартное кубическое тело, чтобы аксессуары не подгонялись под чужие пропорции
 			headId, headColor = desc.Head, desc.HeadColor
+			faceId = tonumber(desc.Face) or 0
 			local targetTorsoId = tonumber(desc.Torso) or 0
 			pcall(function()
 				local td = Instance.new("HumanoidDescription")
@@ -3163,12 +3173,12 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				td.LeftArm, td.RightArm, td.LeftLeg, td.RightLeg = 0, 0, 0, 0
 				td.HeightScale, td.WidthScale, td.DepthScale, td.HeadScale = 1, 1, 1, 1
 				td.BodyTypeScale, td.ProportionScale = 0, 0
-				torsoModel = _0xS1:CreateHumanoidModelFromDescription(td, hum.RigType)
+				torsoModel = uiState.createModel(td, hum.RigType)
 			end)
 			desc.Head, desc.Torso, desc.LeftArm, desc.RightArm, desc.LeftLeg, desc.RightLeg = 0, 0, 0, 0, 0, 0
 			desc.HeightScale, desc.WidthScale, desc.DepthScale, desc.HeadScale = 1, 1, 1, 1
 			desc.BodyTypeScale, desc.ProportionScale = 0, 0
-			return _0xS1:CreateHumanoidModelFromDescription(desc, hum.RigType)
+			return uiState.createModel(desc, hum.RigType)
 		end)
 		if not ok or not model then
 			warn("[Skin]", model)
@@ -3244,8 +3254,21 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			local okHead, err = pcall(function()
 				local d = Instance.new("HumanoidDescription")
 				d.Head, d.HeadColor = headId, headColor
-				local headModel = _0xS1:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15)
-				local fake = headModel.Head
+				if faceId and faceId ~= 0 then
+					d.Face = faceId
+				end
+				local headModel = uiState.createModel(d, Enum.HumanoidRigType.R15)
+				local fake = headModel:FindFirstChild("Head")
+				local fakeValid = fake and ((fake:IsA("MeshPart") and fake.MeshId ~= "") or fake:FindFirstChildOfClass("SpecialMesh") ~= nil)
+				if not fakeValid then
+					headModel:Destroy()
+					error("head model is empty")
+				end
+				local usedColor = headColor
+				if typeof(usedColor) ~= "Color3" or (usedColor.R + usedColor.G + usedColor.B) / 3 < 0.06 then
+					usedColor = ownHead.Color
+				end
+				fake.Color = usedColor
 				for _, c in ipairs(fake:GetChildren()) do
 					if c:IsA("JointInstance") or c:IsA("WrapTarget") then c:Destroy() end
 				end
@@ -3454,7 +3477,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				return
 			end
 			local okModel, model = pcall(function()
-				return _0xS1:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+				return uiState.createModel(desc, Enum.HumanoidRigType.R15)
 			end)
 			if not okModel or not model then
 				skinPreviewTitle.Text = "Preview unavailable"
@@ -4846,6 +4869,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	local _0x16ca69E0 = nil
 	local function _0x5f3F908O()
 		if _0x6c2183fO then return end
+		if uiState.restoreLast then
+			task.spawn(uiState.restoreLast)
+		end
 		_0x6c2183fO = true
 		if settingsOpen then
 			setSettingsOpen(false)
@@ -4877,6 +4903,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 	end
 	local function cleanupEquippedAndSkinOnClose()
+		uiState.cleaned = true
 		savedEquippedTitle = nil
 		if _0xl107ElEf then
 			pcall(function()
@@ -4911,7 +4938,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0xBC2OOb_0()
 	end
 
-	local function _0x63f802A4()
+	local function _0x63f802A4(keepEquipped)
 		if _0x6c2183fO then return end
 		_0x6c2183fO = true
 		if settingsOpen then
@@ -4920,7 +4947,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		if _0xE29a9758 then _0xE29a9758:Cancel() end
 		if _0x16ca69E0 then _0x16ca69E0:Cancel() end
 		_0x6280la1f = false
-		cleanupEquippedAndSkinOnClose()
+		if not keepEquipped then
+			cleanupEquippedAndSkinOnClose()
+		end
 		_0x16ca69E0 = _0x10_c8Dl4(window, 0.16, {
 			Position = UDim2.new(
 				window.Position.X.Scale,
@@ -4978,8 +5007,264 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			else
 				_0x5f3F908O()
 			end
+		elseif input.KeyCode == Enum.KeyCode.P then
+			if _0xS3:GetFocusedTextBox() then return end
+			if _0x6280la1f then
+				_0x63f802A4(true)
+			else
+				_0x5f3F908O()
+			end
 		end
 	end)
+	pcall(function()
+		local LAST_FILE = "last_selection.json"
+		if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" or typeof(writefile) ~= "function" then
+			return
+		end
+
+		local saved = { title = nil, cape = nil, skin = nil }
+		local okE, exists = pcall(isfile, LAST_FILE)
+		if okE and exists then
+			local okR, content = pcall(readfile, LAST_FILE)
+			if okR and type(content) == "string" then
+				local okD, data = pcall(function()
+					return _0xS4:JSONDecode(content)
+				end)
+				if okD and type(data) == "table" then
+					if type(data.title) == "string" and data.title ~= "" then
+						saved.title = data.title
+					end
+					if type(data.cape) == "string" and string.match(data.cape, "^%d+$") then
+						saved.cape = data.cape
+					end
+					local sk = tonumber(data.skin)
+					if sk and sk > 0 and math.floor(sk) == sk then
+						saved.skin = sk
+					end
+				end
+			end
+		end
+
+		local function current()
+			local capeDigits = nil
+			if _0xl107ElEf and _0xl107ElEf.equipped then
+				capeDigits = string.match(tostring(_0xl107ElEf.textureId), "%d+")
+			end
+			return { title = savedEquippedTitle, cape = capeDigits, skin = savedSkinUserId }
+		end
+
+		local function writeSaved()
+			pcall(writefile, LAST_FILE, _0xS4:JSONEncode({
+				title = saved.title or "",
+				cape = saved.cape or "",
+				skin = saved.skin or 0,
+			}))
+		end
+
+		local restoring = false
+		uiState.restoreLast = function()
+			if restoring then return end
+			local _, okLicense = _0xV()
+			if not okLicense then return end
+			restoring = true
+			pcall(function()
+				local char = player.Character or player.CharacterAdded:Wait()
+
+				local titleName = saved.title
+				if titleName and not savedEquippedTitle and _0x0117FI9E and _0x0117FI9E:FindFirstChild(titleName) then
+					savedEquippedTitle = titleName
+					task.spawn(function()
+						pcall(equipTitleOnHead, char, titleName)
+						pcall(_0xBbIF31CB)
+					end)
+				end
+
+				if saved.cape and not _0xl107ElEf.equipped then
+					_0x0bAd1d0A.Text = saved.cape
+					_0xl107ElEf.setTextureId("rbxassetid://" .. saved.cape)
+					_0xl107ElEf.setEquipped(true)
+					pcall(_0xBC2OOb_0)
+				end
+
+				local skinUid = saved.skin
+				if skinUid and not savedSkinUserId then
+					savedSkinUserId = skinUid
+					selectedSkinUserId = skinUid
+					avatarTargetBox.Text = tostring(skinUid)
+					pcall(refreshAvatarFavButton)
+					task.spawn(function()
+						local okP, okA = pcall(applySkinFromUserId, char, skinUid)
+						if (not okP or not okA) and savedSkinUserId == skinUid then
+							uiState.cleaned = true
+							savedSkinUserId = nil
+						end
+					end)
+				end
+			end)
+			restoring = false
+		end
+
+		local prev = current()
+		task.spawn(function()
+			while _0x34fFFEIO.Parent do
+				task.wait(1)
+				local cur = current()
+				if uiState.cleaned then
+					uiState.cleaned = false
+				else
+					local changed = false
+					if cur.title ~= prev.title then
+						saved.title = cur.title
+						changed = true
+					end
+					if cur.cape ~= prev.cape then
+						saved.cape = cur.cape
+						changed = true
+					end
+					if cur.skin ~= prev.skin then
+						saved.skin = cur.skin
+						changed = true
+					end
+					if changed then
+						writeSaved()
+					end
+				end
+				prev = cur
+			end
+		end)
+
+		task.spawn(function()
+			task.wait(1.5)
+			uiState.restoreLast()
+		end)
+	end)
+
+	pcall(function()
+		local THEME_FILE = "ui_theme.json"
+		if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" or typeof(writefile) ~= "function" then
+			return
+		end
+
+		local function round(n, k)
+			local m = 10 ^ (k or 4)
+			return math.floor(n * m + 0.5) / m
+		end
+
+		local function bgRgb()
+			local c = uiState.customBgColor
+			if not c then return nil end
+			return { math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5) }
+		end
+
+		local function signature()
+			local rgb = bgRgb()
+			return table.concat({
+				tostring(uiState.theme),
+				tostring(uiState.particlesEnabled),
+				tostring(uiState.auraShifting),
+				tostring(uiState.bgImageId),
+				tostring(round(uiState.bgImageTransp, 3)),
+				tostring(round(wheelHue)),
+				tostring(round(wheelSat)),
+				tostring(round(wheelVal)),
+				rgb and table.concat(rgb, ",") or "none",
+			}, "|")
+		end
+
+		local function encodeState()
+			return _0xS4:JSONEncode({
+				theme = uiState.theme,
+				particles = uiState.particlesEnabled,
+				aura = uiState.auraShifting,
+				imageId = uiState.bgImageId or "",
+				imageTransp = round(uiState.bgImageTransp, 3),
+				wheel = { round(wheelHue), round(wheelSat), round(wheelVal) },
+				bg = bgRgb(),
+			})
+		end
+
+		local data = nil
+		local okExists, exists = pcall(isfile, THEME_FILE)
+		if okExists and exists then
+			local okR, content = pcall(readfile, THEME_FILE)
+			if okR and type(content) == "string" then
+				local okD, decoded = pcall(function()
+					return _0xS4:JSONDecode(content)
+				end)
+				if okD and type(decoded) == "table" then
+					data = decoded
+				end
+			end
+		end
+
+		if data then
+			uiState.theme = (data.theme == "Light") and "Light" or "Dark"
+			uiState.particlesEnabled = (data.particles ~= false)
+			local tr = tonumber(data.imageTransp)
+			if tr then
+				uiState.bgImageTransp = math.clamp(tr, 0, 1)
+			end
+			local w = data.wheel
+			if type(w) == "table" then
+				wheelHue = math.clamp(tonumber(w[1]) or wheelHue, 0, 1)
+				wheelSat = math.clamp(tonumber(w[2]) or wheelSat, 0, 1)
+				wheelVal = math.clamp(tonumber(w[3]) or wheelVal, 0, 1)
+			end
+			local bg = data.bg
+			if type(bg) == "table" and tonumber(bg[1]) and tonumber(bg[2]) and tonumber(bg[3]) then
+				uiState.customBgColor = Color3.fromRGB(math.clamp(bg[1], 0, 255), math.clamp(bg[2], 0, 255), math.clamp(bg[3], 0, 255))
+				if type(w) ~= "table" then
+					wheelHue, wheelSat, wheelVal = uiState.customBgColor:ToHSV()
+				end
+			else
+				uiState.customBgColor = nil
+				if type(w) ~= "table" then
+					wheelVal = (uiState.theme == "Light") and 0.94 or 0.12
+				end
+			end
+
+			local angle = wheelHue * math.pi * 2
+			local dist = wheelSat * 39
+			wheelCursor.Position = UDim2.new(0.5, math.cos(angle) * dist, 0.5, math.sin(angle) * dist)
+			valThumb.Position = UDim2.new(0.5, 0, 1 - wheelVal, 0)
+			if uiState.customBgColor then
+				local c = uiState.customBgColor
+				hexLbl.Text = string.format("#%02X%02X%02X", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+			else
+				hexLbl.Text = "DEFAULT"
+			end
+
+			sliderFill.Size = UDim2.new(uiState.bgImageTransp, 0, 1, 0)
+			transpLbl.Text = "Image Transp: " .. tostring(math.floor(uiState.bgImageTransp * 100 + 0.5)) .. "%"
+			local imgId = type(data.imageId) == "string" and data.imageId or ""
+			if imgId ~= "" then
+				uiState.bgImageId = imgId
+				bgImgBox.Text = string.match(imgId, "%d+") or imgId
+				customBgImage.Image = imgId
+				customBgImage.ImageTransparency = uiState.bgImageTransp
+				customBgImage.Visible = true
+			end
+
+			if data.aura == true then
+				setAuraShifting(true)
+			else
+				applyThemeAndStyle(nil)
+			end
+		end
+
+		local lastSig = signature()
+		task.spawn(function()
+			while _0x34fFFEIO.Parent do
+				task.wait(1)
+				local sig = signature()
+				if sig ~= lastSig then
+					lastSig = sig
+					pcall(writefile, THEME_FILE, encodeState())
+				end
+			end
+		end)
+	end)
+
 	task.spawn(function()
 		local httpRequest = (syn and syn.request) or (http and http.request) or http_request or request
 		if type(httpRequest) ~= "function" then
