@@ -7,7 +7,7 @@ local _0xS5 = _G_S:GetService("TweenService")
 local _0xS6 = _G_S:GetService("RunService")
 local _0xS7 = _G_S:GetService("GuiService")
 
-local SYNC_URL = "http://YOUR_SERVER_IP:25603/sync"
+local SYNC_URL = "http://n1.coreclood.fun:25603/sync"
 local SYNC_SECRET = "aXZFXLKCJNKZFGXKLJDAFJGKLakljjkfglhjksamnasdfjasdfias"
 
 local CUSTOM_CAPES = {}
