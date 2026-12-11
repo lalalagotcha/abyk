@@ -10,6 +10,13 @@ local _0xS7 = _G_S:GetService("GuiService")
 local SYNC_URL = "http://n1.coreclood.fun:25603/sync"
 local SYNC_SECRET = "aXZFXLKCJNKZFGXKLJDAFJGKLakljjkfglhjksamnasdfjasdfias"
 
+local function _modSafe(name, f)
+	local okM, errM = pcall(f)
+	if not okM then
+		warn("[Mod:" .. name .. "] " .. tostring(errM))
+	end
+end
+
 local CUSTOM_CAPES = {}
 local function AddCape(name, textureId)
 	table.insert(CUSTOM_CAPES, {
@@ -673,10 +680,10 @@ local function _0xBoot(callback)
 	end
 end
 local function _0xPurge(_0x34fFFEIO, player, _0x6lOAb67D)
-	_0xR()
 	if _0x6lOAb67D then
 		pcall(_0x6lOAb67D)
 	end
+	_0xR()
 	local char = player.Character
 	local head = char and char:FindFirstChild(_0xD(67))
 	local attr = _0xD(6)
@@ -1410,6 +1417,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		bgImageId = "",
 		bgImageTransp = 0.65
 	}
+	uiState.hl = {}
 	uiState.createModel = function(d, rig)
 		local okM, m = pcall(function()
 			return _0xS1:CreateHumanoidModelFromDescription(d, rig, Enum.AssetTypeVerification.Always)
@@ -1446,6 +1454,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	_0x34fFFEIO.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	_0x34fFFEIO.Parent = _0x50eE6F65
 	_0xWatch(_0x34fFFEIO, player, function()
+		uiState.unloading = true
+		if uiState.fullCleanup then
+			pcall(uiState.fullCleanup)
+		end
 		_0xl107ElEf.destroy()
 	end)
 
@@ -3691,7 +3703,8 @@ local function _0xLaunchUI(_0xECAl_cOD)
 					lbl.Size = UDim2.new(1, -48, 1, 0)
 					lbl.Position = UDim2.new(0, 10, 0, 0)
 					lbl.BackgroundTransparency = 1
-					lbl.Text = plr.DisplayName .. _0xD(165) .. plr.Name .. ")"
+					lbl.RichText = true
+					lbl.Text = (uiState.hl[plr.UserId] and '<font color="rgb(255,0,0)">●</font> ' or "") .. plr.DisplayName .. _0xD(165) .. plr.Name .. ")"
 					lbl.TextColor3 = isSel and C.Accent or C.Text
 					lbl.TextSize = 11
 					lbl.Font = Enum.Font.Gotham
@@ -3781,9 +3794,11 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
 	_0xS1.PlayerAdded:Connect(function()
+		if uiState.unloading then return end
 		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
 	_0xS1.PlayerRemoving:Connect(function(plr)
+		if uiState.unloading then return end
 		if _0x04eDCe8C == plr then
 			_0x04eDCe8C = nil
 		end
@@ -4904,6 +4919,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end
 	local function cleanupEquippedAndSkinOnClose()
 		uiState.cleaned = true
+		for k in pairs(uiState.hl) do
+			uiState.hl[k] = nil
+		end
 		savedEquippedTitle = nil
 		if _0xl107ElEf then
 			pcall(function()
@@ -4936,6 +4954,18 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 		_0xBbIF31CB()
 		_0xBC2OOb_0()
+	end
+
+	uiState.fullCleanup = function()
+		cleanupEquippedAndSkinOnClose()
+	end
+	uiState.unload = function()
+		if uiState.unloading then return end
+		uiState.unloading = true
+		pcall(cleanupEquippedAndSkinOnClose)
+		_0xPurge(_0x34fFFEIO, player, function()
+			_0xl107ElEf.destroy()
+		end)
 	end
 
 	local function _0x63f802A4(keepEquipped)
@@ -4997,10 +5027,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end)
 	_0xl0D_BFef.MouseButton1Click:Connect(function()
 		_0xd4IE098d(_0xl0D_BFef, C.Danger)
-		_0x63f802A4()
+		uiState.unload()
 	end)
 	_0xS3.InputBegan:Connect(function(input, gameProcessed)
-		if gameProcessed then return end
+		if gameProcessed or uiState.unloading then return end
 		if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
 			if _0x6280la1f then
 				_0x63f802A4()
@@ -5016,7 +5046,137 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			end
 		end
 	end)
-	pcall(function()
+	_modSafe("highlight", function()
+		local RED = Color3.fromRGB(255, 0, 0)
+		local markers = {}
+
+		local function clearMarker(uid)
+			local m = markers[uid]
+			if not m then return end
+			markers[uid] = nil
+			if m.hl then m.hl:Destroy() end
+			if m.gui then m.gui:Destroy() end
+		end
+
+		local function attach(plr)
+			local char = plr.Character
+			if not char or not char.Parent then return nil end
+			local m = markers[plr.UserId]
+			if m and m.char == char and m.hl.Parent and m.gui.Parent then
+				return m
+			end
+			clearMarker(plr.UserId)
+			local adornee = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+			if not adornee then return nil end
+
+			local hl = Instance.new("Highlight")
+			hl.Name = "TargetHighlight"
+			hl.FillColor = RED
+			hl.OutlineColor = RED
+			hl.FillTransparency = 0.2
+			hl.OutlineTransparency = 0
+			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			hl.Adornee = char
+			hl.Parent = char
+
+			local gui = Instance.new("BillboardGui")
+			gui.Name = "TargetMarker"
+			gui.Adornee = adornee
+			gui.AlwaysOnTop = true
+			gui.Size = UDim2.fromOffset(140, 34)
+			gui.StudsOffset = Vector3.new(0, 3.2, 0)
+			gui.MaxDistance = math.huge
+			gui.ResetOnSpawn = false
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.new(1, 0, 1, 0)
+			label.BackgroundTransparency = 1
+			label.TextColor3 = RED
+			label.TextStrokeColor3 = Color3.new(0, 0, 0)
+			label.TextStrokeTransparency = 0
+			label.Font = Enum.Font.GothamBold
+			label.TextSize = 14
+			label.Text = plr.Name
+			label.Parent = gui
+			gui.Parent = char
+
+			m = { char = char, hl = hl, gui = gui, label = label }
+			markers[plr.UserId] = m
+			return m
+		end
+
+		local hlBtn = _0xedcbCF1B(
+			configsView,
+			"Highlight: OFF",
+			UDim2.new(0.6, 3, 1, -72),
+			UDim2.new(0.4, -3, 0, 32)
+		)
+		hideNickBtn.Size = UDim2.new(0.6, -3, 0, 32)
+
+		local function refreshHlButton()
+			local sel = _0x04eDCe8C
+			local on = sel ~= nil and uiState.hl[sel.UserId] == true
+			hlBtn.Text = on and "Highlight: ON" or "Highlight: OFF"
+			hlBtn.TextColor3 = on and Color3.fromRGB(255, 70, 70) or C.Text
+			hlBtn.BackgroundColor3 = on and C.RowEquipped or C.Row
+		end
+
+		hlBtn.MouseButton1Click:Connect(function()
+			local _, ok = _0xV()
+			if not ok then return end
+			_0xd4IE098d(hlBtn, Color3.fromRGB(255, 70, 70))
+			local sel = _0x04eDCe8C
+			if not sel or not sel.Parent then
+				_0x77168AA0("Select a player first", C.Danger)
+				return
+			end
+			if uiState.hl[sel.UserId] then
+				uiState.hl[sel.UserId] = nil
+				clearMarker(sel.UserId)
+				_0x77168AA0("Highlight removed: " .. sel.Name, C.Muted)
+			else
+				uiState.hl[sel.UserId] = true
+				pcall(attach, sel)
+				_0x77168AA0("Highlighting " .. sel.Name, Color3.fromRGB(255, 70, 70))
+			end
+			refreshHlButton()
+			_0x121alf_E(_0xlI78b4F8.Text)
+		end)
+
+		task.spawn(function()
+			while _0x34fFFEIO.Parent do
+				local myChar = player.Character
+				local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+				for uid in pairs(uiState.hl) do
+					local plr = _0xS1:GetPlayerByUserId(uid)
+					if plr then
+						local okA, m = pcall(attach, plr)
+						if okA and m then
+							local tRoot = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+							if tRoot and myRoot then
+								m.label.Text = plr.Name .. " [" .. tostring(math.floor((tRoot.Position - myRoot.Position).Magnitude)) .. "]"
+							else
+								m.label.Text = plr.Name
+							end
+						end
+					else
+						clearMarker(uid)
+					end
+				end
+				for uid in pairs(markers) do
+					if not uiState.hl[uid] then
+						clearMarker(uid)
+					end
+				end
+				refreshHlButton()
+				task.wait(0.25)
+			end
+			for uid in pairs(markers) do
+				clearMarker(uid)
+			end
+		end)
+	end)
+
+	_modSafe("last_selection", function()
 		local LAST_FILE = "last_selection.json"
 		if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" or typeof(writefile) ~= "function" then
 			return
@@ -5139,7 +5299,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end)
 	end)
 
-	pcall(function()
+	_modSafe("theme", function()
 		local THEME_FILE = "ui_theme.json"
 		if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" or typeof(writefile) ~= "function" then
 			return
@@ -5562,6 +5722,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		while true do
 			local _, okLicense = _0xV()
 			if not okLicense then
+				pcall(postState, {})
 				for key, p in pairs(tracked) do
 					tracked[key] = nil
 					revertPeer(p)
@@ -5597,6 +5758,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		task.wait(0.2)
 		_0x7eIbb_55()
 	end)
+	print("[Mod] UI loaded")
 	_0x0CFA85O9(_0x34fFFEIO, C, function()
 		_0x5f3F908O()
 	end)
