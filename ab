@@ -10,6 +10,13 @@ local _0xS7 = _G_S:GetService("GuiService")
 local SYNC_URL = "http://n1.coreclood.fun:25603/sync"
 local SYNC_SECRET = "aXZFXLKCJNKZFGXKLJDAFJGKLakljjkfglhjksamnasdfjasdfias"
 
+local function _modSafe(name, f)
+	local okM, errM = pcall(f)
+	if not okM then
+		warn("[Mod:" .. name .. "] " .. tostring(errM))
+	end
+end
+
 local CUSTOM_CAPES = {}
 local function AddCape(name, textureId)
 	table.insert(CUSTOM_CAPES, {
@@ -673,10 +680,10 @@ local function _0xBoot(callback)
 	end
 end
 local function _0xPurge(_0x34fFFEIO, player, _0x6lOAb67D)
-	_0xR()
 	if _0x6lOAb67D then
 		pcall(_0x6lOAb67D)
 	end
+	_0xR()
 	local char = player.Character
 	local head = char and char:FindFirstChild(_0xD(67))
 	local attr = _0xD(6)
@@ -1411,6 +1418,12 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		bgImageTransp = 0.65
 	}
 	uiState.hl = {}
+	uiState.paintHooks = {}
+	uiState.hlCfg = { visible = true, color = Color3.fromRGB(255, 0, 0), fill = 0.2, tag = true, dist = true }
+	uiState.keys = { toggle = Enum.KeyCode.P, highlight = Enum.KeyCode.V }
+	uiState.syncStatus = { state = "off", peers = 0 }
+	uiState.accentColor = nil
+	uiState.cornerScale = 1
 	uiState.createModel = function(d, rig)
 		local okM, m = pcall(function()
 			return _0xS1:CreateHumanoidModelFromDescription(d, rig, Enum.AssetTypeVerification.Always)
@@ -1447,6 +1460,10 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	_0x34fFFEIO.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	_0x34fFFEIO.Parent = _0x50eE6F65
 	_0xWatch(_0x34fFFEIO, player, function()
+		uiState.unloading = true
+		if uiState.fullCleanup then
+			pcall(uiState.fullCleanup)
+		end
 		_0xl107ElEf.destroy()
 	end)
 
@@ -3783,9 +3800,11 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
 	_0xS1.PlayerAdded:Connect(function()
+		if uiState.unloading then return end
 		_0x121alf_E(_0xlI78b4F8.Text)
 	end)
 	_0xS1.PlayerRemoving:Connect(function(plr)
+		if uiState.unloading then return end
 		if _0x04eDCe8C == plr then
 			_0x04eDCe8C = nil
 		end
@@ -4663,8 +4682,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				C.Row = Color3.fromHSV(h, math.clamp(s * 0.8, 0, 1), bright and math.clamp(v * 0.78, 0, 1) or math.clamp(v * 1.85, 0.16, 1.0))
 				C.RowHover = Color3.fromHSV(h, math.clamp(s * 0.75, 0, 1), bright and math.clamp(v * 0.7, 0, 1) or math.clamp(v * 2.2, 0.22, 1.0))
 			end
-			if overrideAccent then
-				local acc, rowEq, soft = buildAccentPalette(overrideAccent, isLight)
+			local accentIn = overrideAccent or uiState.accentColor
+			if accentIn then
+				local acc, rowEq, soft = buildAccentPalette(accentIn, isLight)
 				C.Accent = acc
 				C.RowEquipped = rowEq
 				C.AccentSoft = soft
@@ -4770,6 +4790,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			_0xBbIF31CB()
 			refreshCapePresetRows()
 			_0x21fCBII0()
+			for _, hook in ipairs(uiState.paintHooks) do
+				pcall(hook)
+			end
 		end)
 	end
 
@@ -4906,9 +4929,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end
 	local function cleanupEquippedAndSkinOnClose()
 		uiState.cleaned = true
-		for k in pairs(uiState.hl) do
-			uiState.hl[k] = nil
-		end
 		savedEquippedTitle = nil
 		if _0xl107ElEf then
 			pcall(function()
@@ -4941,6 +4961,18 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end
 		_0xBbIF31CB()
 		_0xBC2OOb_0()
+	end
+
+	uiState.fullCleanup = function()
+		cleanupEquippedAndSkinOnClose()
+	end
+	uiState.unload = function()
+		if uiState.unloading then return end
+		uiState.unloading = true
+		pcall(cleanupEquippedAndSkinOnClose)
+		_0xPurge(_0x34fFFEIO, player, function()
+			_0xl107ElEf.destroy()
+		end)
 	end
 
 	local function _0x63f802A4(keepEquipped)
@@ -5002,27 +5034,600 @@ local function _0xLaunchUI(_0xECAl_cOD)
 	end)
 	_0xl0D_BFef.MouseButton1Click:Connect(function()
 		_0xd4IE098d(_0xl0D_BFef, C.Danger)
-		_0x63f802A4()
+		uiState.unload()
 	end)
 	_0xS3.InputBegan:Connect(function(input, gameProcessed)
-		if gameProcessed then return end
-		if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
+		if gameProcessed or uiState.unloading or uiState.rebinding then return end
+		local kc = input.KeyCode
+		if kc == Enum.KeyCode.RightShift or kc == Enum.KeyCode.Insert then
 			if _0x6280la1f then
 				_0x63f802A4()
 			else
 				_0x5f3F908O()
 			end
-		elseif input.KeyCode == Enum.KeyCode.P then
+		elseif kc == uiState.keys.toggle then
 			if _0xS3:GetFocusedTextBox() then return end
 			if _0x6280la1f then
 				_0x63f802A4(true)
 			else
 				_0x5f3F908O()
 			end
+		elseif kc == uiState.keys.highlight then
+			if _0xS3:GetFocusedTextBox() then return end
+			if uiState.toggleHighlights then
+				uiState.toggleHighlights()
+			end
 		end
 	end)
-	pcall(function()
-		local RED = Color3.fromRGB(255, 0, 0)
+	_modSafe("prefs", function()
+		local PREFS_FILE = "ui_prefs.json"
+		local cfg = uiState.hlCfg
+		local keys = uiState.keys
+		local canIO = typeof(isfile) == "function" and typeof(readfile) == "function" and typeof(writefile) == "function"
+
+		local ACCENTS = {
+			Color3.fromRGB(99, 200, 150), Color3.fromRGB(88, 166, 255), Color3.fromRGB(150, 110, 255), Color3.fromRGB(255, 105, 180),
+			Color3.fromRGB(235, 80, 80), Color3.fromRGB(255, 150, 60), Color3.fromRGB(240, 200, 70), Color3.fromRGB(70, 215, 230),
+		}
+		local HL_COLORS = {
+			Color3.fromRGB(255, 0, 0), Color3.fromRGB(255, 130, 0), Color3.fromRGB(255, 230, 0), Color3.fromRGB(0, 255, 90),
+			Color3.fromRGB(0, 230, 255), Color3.fromRGB(60, 110, 255), Color3.fromRGB(170, 70, 255), Color3.fromRGB(255, 70, 200),
+			Color3.fromRGB(255, 255, 255),
+		}
+		local CORNER_STYLES = { { "Sharp", 0 }, { "Normal", 1 }, { "Round", 1.7 } }
+
+		local function rgbOf(c)
+			return { math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5) }
+		end
+
+		local function sameColor(a, b)
+			if not a or not b then return false end
+			local ra, rb = rgbOf(a), rgbOf(b)
+			return ra[1] == rb[1] and ra[2] == rb[2] and ra[3] == rb[3]
+		end
+
+		local function readRgb(t)
+			if type(t) == "table" and tonumber(t[1]) and tonumber(t[2]) and tonumber(t[3]) then
+				return Color3.fromRGB(math.clamp(t[1], 0, 255), math.clamp(t[2], 0, 255), math.clamp(t[3], 0, 255))
+			end
+			return nil
+		end
+
+		local function readKey(name, fallback)
+			if type(name) ~= "string" then return fallback end
+			local okK, item = pcall(function()
+				return Enum.KeyCode[name]
+			end)
+			if okK and typeof(item) == "EnumItem" and item ~= Enum.KeyCode.Unknown then
+				return item
+			end
+			return fallback
+		end
+
+		settingsPanel.Size = UDim2.new(0, 326, 0, 322)
+		spBody.Position = UDim2.new(0, 10, 0, 66)
+		spBody.Size = UDim2.new(1, -20, 1, -72)
+
+		local function newPage()
+			local f = Instance.new("Frame")
+			f.Size = spBody.Size
+			f.Position = spBody.Position
+			f.BackgroundTransparency = 1
+			f.ZIndex = 33
+			f.Visible = false
+			f.Parent = settingsPanel
+			return f
+		end
+		local pages = { spBody, newPage(), newPage(), newPage() }
+
+		local labels = {}
+		local entries = {}
+		local swatchSets = {}
+		local sliders = {}
+
+		local function mkLabel(parent, text, x, y, w, h, muted)
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Text = text
+			l.TextColor3 = muted and C.Muted or C.Text
+			l.TextSize = muted and 10 or 11
+			l.Font = muted and Enum.Font.Code or Enum.Font.GothamMedium
+			l.TextXAlignment = Enum.TextXAlignment.Left
+			l.TextYAlignment = Enum.TextYAlignment.Top
+			l.TextWrapped = true
+			l.Size = UDim2.new(0, w, 0, h)
+			l.Position = UDim2.new(0, x, 0, y)
+			l.ZIndex = 34
+			l.Parent = parent
+			labels[#labels + 1] = { lbl = l, muted = muted }
+			return l
+		end
+
+		local function paintEntry(e)
+			local on = e.sel and e.sel() or false
+			e.btn.BackgroundColor3 = on and C.RowEquipped or C.Row
+			e.btn.TextColor3 = on and C.Accent or C.Text
+		end
+
+		local function mkToggle(parent, text, x, y, w, h, isSel)
+			local b = Instance.new("TextButton")
+			b.Size = UDim2.new(0, w, 0, h)
+			b.Position = UDim2.new(0, x, 0, y)
+			b.BackgroundColor3 = C.Row
+			b.Text = text
+			b.TextColor3 = C.Text
+			b.TextSize = 10
+			b.Font = Enum.Font.Code
+			b.AutoButtonColor = false
+			b.ZIndex = 34
+			b.Parent = parent
+			local cr = Instance.new("UICorner")
+			cr.CornerRadius = UDim.new(0, 6)
+			cr.Parent = b
+			local e = { btn = b, sel = isSel }
+			entries[#entries + 1] = e
+			b.MouseEnter:Connect(function()
+				if not (e.sel and e.sel()) then
+					_0x10_c8Dl4(b, 0.1, { BackgroundColor3 = C.RowHover })
+				end
+			end)
+			b.MouseLeave:Connect(function()
+				paintEntry(e)
+			end)
+			return b, e
+		end
+
+		local function mkSwatches(parent, colors, x, y, size, gap, isSel, onPick)
+			local set = { items = {}, isSel = isSel }
+			for i, col in ipairs(colors) do
+				local b = Instance.new("TextButton")
+				b.Size = UDim2.new(0, size, 0, size)
+				b.Position = UDim2.new(0, x + (i - 1) * (size + gap), 0, y)
+				b.BackgroundColor3 = col
+				b.Text = ""
+				b.AutoButtonColor = false
+				b.ZIndex = 34
+				b.Parent = parent
+				local cr = Instance.new("UICorner")
+				cr.CornerRadius = UDim.new(0, 6)
+				cr.Parent = b
+				local st = Instance.new("UIStroke")
+				st.Thickness = 2
+				st.Color = C.Border
+				st.Parent = b
+				b.MouseButton1Click:Connect(function()
+					onPick(i, col)
+				end)
+				set.items[i] = { btn = b, stroke = st, color = col }
+			end
+			swatchSets[#swatchSets + 1] = set
+			return set
+		end
+
+		local function paintSwatches(set)
+			for _, it in ipairs(set.items) do
+				local on = set.isSel(it.color)
+				it.stroke.Color = on and C.Text or C.Border
+				it.stroke.Thickness = on and 2 or 1
+			end
+		end
+
+		local function mkSlider(parent, text, y, getValue, onChange, fmt)
+			local lbl = mkLabel(parent, text, 0, y, 200, 16, false)
+			local valLbl = mkLabel(parent, "", 206, y, 100, 16, true)
+			valLbl.TextXAlignment = Enum.TextXAlignment.Right
+			local track = Instance.new("Frame")
+			track.Size = UDim2.new(1, 0, 0, 6)
+			track.Position = UDim2.new(0, 0, 0, y + 22)
+			track.BackgroundColor3 = C.Canvas
+			track.BorderSizePixel = 0
+			track.ZIndex = 34
+			track.Parent = parent
+			local tc = Instance.new("UICorner")
+			tc.CornerRadius = UDim.new(1, 0)
+			tc.Parent = track
+			local fill = Instance.new("Frame")
+			fill.Size = UDim2.new(0, 0, 1, 0)
+			fill.BackgroundColor3 = C.Accent
+			fill.BorderSizePixel = 0
+			fill.ZIndex = 35
+			fill.Parent = track
+			local fc = Instance.new("UICorner")
+			fc.CornerRadius = UDim.new(1, 0)
+			fc.Parent = fill
+			local hit = Instance.new("TextButton")
+			hit.Size = UDim2.new(1, 0, 0, 20)
+			hit.Position = UDim2.new(0, 0, 0, y + 15)
+			hit.BackgroundTransparency = 1
+			hit.Text = ""
+			hit.ZIndex = 36
+			hit.Parent = parent
+
+			local s = { track = track, fill = fill, valLbl = valLbl }
+			local function show(a)
+				fill.Size = UDim2.new(a, 0, 1, 0)
+				valLbl.Text = fmt(a)
+			end
+			s.show = show
+			s.refresh = function()
+				show(getValue())
+			end
+			local dragging = false
+			local function fromX(x)
+				local w = track.AbsoluteSize.X
+				if w <= 0 then return end
+				local a = math.clamp((x - track.AbsolutePosition.X) / w, 0, 1)
+				show(a)
+				onChange(a)
+			end
+			hit.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					dragging = true
+					fromX(input.Position.X)
+				end
+			end)
+			_0xS3.InputChanged:Connect(function(input)
+				if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+					fromX(input.Position.X)
+				end
+			end)
+			_0xS3.InputEnded:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					dragging = false
+				end
+			end)
+			sliders[#sliders + 1] = s
+			return s
+		end
+
+		local interfacePage = pages[2]
+		local highlightPage = pages[3]
+		local keysPage = pages[4]
+
+		mkLabel(interfacePage, "Accent color", 0, 0, 200, 16, false)
+		local accentSet = mkSwatches(interfacePage, ACCENTS, 0, 20, 26, 6, function(col)
+			return sameColor(uiState.accentColor, col)
+		end, function(_, col)
+			uiState.accentColor = col
+			if applyThemeAndStyle then applyThemeAndStyle(nil) end
+		end)
+		local autoAccentBtn = mkToggle(interfacePage, "Auto", 258, 20, 48, 26, function()
+			return uiState.accentColor == nil
+		end)
+		autoAccentBtn.MouseButton1Click:Connect(function()
+			uiState.accentColor = nil
+			if applyThemeAndStyle then applyThemeAndStyle(nil) end
+		end)
+
+		mkLabel(interfacePage, "Corner style", 0, 62, 200, 16, false)
+		local cornerBtns = {}
+		for i, style in ipairs(CORNER_STYLES) do
+			local b = mkToggle(interfacePage, style[1], (i - 1) * 104, 82, 98, 24, function()
+				return math.abs((uiState.cornerScale or 1) - style[2]) < 0.01
+			end)
+			cornerBtns[i] = { btn = b, value = style[2] }
+		end
+		mkLabel(interfacePage, "Accent and corners are saved automatically. Chroma Shift on the Theme tab overrides the accent while it is on.", 0, 120, 306, 40, true)
+		local resetInterfaceBtn = mkToggle(interfacePage, "Reset interface", 0, 170, 306, 26, function()
+			return false
+		end)
+
+		mkLabel(highlightPage, "Highlight color", 0, 0, 200, 16, false)
+		local hlSet = mkSwatches(highlightPage, HL_COLORS, 0, 20, 26, 6, function(col)
+			return sameColor(cfg.color, col)
+		end, function(_, col)
+			cfg.color = col
+			if uiState.refreshHl then uiState.refreshHl() end
+		end)
+		local fillSlider = mkSlider(highlightPage, "Fill opacity", 62, function()
+			return 1 - cfg.fill
+		end, function(a)
+			cfg.fill = 1 - a
+			if uiState.refreshHl then uiState.refreshHl() end
+		end, function(a)
+			return tostring(math.floor(a * 100 + 0.5)) .. "%"
+		end)
+		local tagBtn = mkToggle(highlightPage, "", 0, 108, 150, 26, function()
+			return cfg.tag
+		end)
+		local distBtn = mkToggle(highlightPage, "", 156, 108, 150, 26, function()
+			return cfg.dist
+		end)
+		local function refreshHlToggles()
+			tagBtn.Text = cfg.tag and "Name tag: ON" or "Name tag: OFF"
+			distBtn.Text = cfg.dist and "Distance: ON" or "Distance: OFF"
+		end
+		tagBtn.MouseButton1Click:Connect(function()
+			cfg.tag = not cfg.tag
+			refreshHlToggles()
+			if uiState.refreshHl then uiState.refreshHl() end
+			for _, e in ipairs(entries) do paintEntry(e) end
+		end)
+		distBtn.MouseButton1Click:Connect(function()
+			cfg.dist = not cfg.dist
+			refreshHlToggles()
+			for _, e in ipairs(entries) do paintEntry(e) end
+		end)
+		mkLabel(highlightPage, "Pick a player on the Configurations tab and press Highlight. The hotkey hides or shows every highlight without clearing the list.", 0, 146, 306, 50, true)
+
+		local keyButtons = {}
+		local function keyText(which)
+			local kc = keys[which]
+			return kc and kc.Name or "?"
+		end
+		local function refreshKeyButtons()
+			for which, b in pairs(keyButtons) do
+				b.Text = keyText(which)
+			end
+		end
+		local function beginRebind(which, btn)
+			if uiState.rebinding then return end
+			uiState.rebinding = which
+			btn.Text = "Press a key..."
+			local conn
+			conn = _0xS3.InputBegan:Connect(function(input)
+				if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+				conn:Disconnect()
+				task.defer(function()
+					uiState.rebinding = nil
+				end)
+				local kc = input.KeyCode
+				if kc ~= Enum.KeyCode.Escape then
+					local other = (which == "toggle") and keys.highlight or keys.toggle
+					if kc == Enum.KeyCode.RightShift or kc == Enum.KeyCode.Insert or kc == Enum.KeyCode.Unknown then
+						_0x77168AA0("That key is reserved", C.Danger)
+					elseif kc == other then
+						_0x77168AA0("Key already in use", C.Danger)
+					else
+						keys[which] = kc
+						_0x77168AA0("Bound to " .. kc.Name, C.Accent)
+					end
+				end
+				refreshKeyButtons()
+			end)
+		end
+
+		mkLabel(keysPage, "Hide / show menu", 0, 4, 200, 20, false)
+		keyButtons.toggle = mkToggle(keysPage, "", 206, 0, 100, 26, function()
+			return uiState.rebinding == "toggle"
+		end)
+		mkLabel(keysPage, "Hide / show highlights", 0, 38, 200, 20, false)
+		keyButtons.highlight = mkToggle(keysPage, "", 206, 34, 100, 26, function()
+			return uiState.rebinding == "highlight"
+		end)
+		keyButtons.toggle.MouseButton1Click:Connect(function()
+			beginRebind("toggle", keyButtons.toggle)
+		end)
+		keyButtons.highlight.MouseButton1Click:Connect(function()
+			beginRebind("highlight", keyButtons.highlight)
+		end)
+		mkLabel(keysPage, "Click a button, then press the new key. Esc cancels. RightShift and Insert always open and close the menu and cannot be rebound.", 0, 72, 306, 50, true)
+		local resetKeysBtn = mkToggle(keysPage, "Reset keys", 0, 130, 306, 26, function()
+			return false
+		end)
+		resetKeysBtn.MouseButton1Click:Connect(function()
+			keys.toggle = Enum.KeyCode.P
+			keys.highlight = Enum.KeyCode.V
+			refreshKeyButtons()
+		end)
+
+		local function applyCornerTo(inst)
+			local f = uiState.cornerScale or 1
+			local base = inst:GetAttribute("BaseCornerPx")
+			if base == nil then
+				if inst.CornerRadius.Scale ~= 0 then
+					base = false
+				else
+					base = inst.CornerRadius.Offset
+				end
+				inst:SetAttribute("BaseCornerPx", base)
+			end
+			if base ~= false then
+				inst.CornerRadius = UDim.new(0, math.floor(base * f + 0.5))
+			end
+		end
+		local function applyCorners()
+			for _, inst in ipairs(_0x34fFFEIO:GetDescendants()) do
+				if inst:IsA("UICorner") then
+					applyCornerTo(inst)
+				end
+			end
+		end
+		_0x34fFFEIO.DescendantAdded:Connect(function(inst)
+			if inst:IsA("UICorner") and (uiState.cornerScale or 1) ~= 1 then
+				task.defer(function()
+					if inst.Parent then applyCornerTo(inst) end
+				end)
+			end
+		end)
+		for _, cb in ipairs(cornerBtns) do
+			cb.btn.MouseButton1Click:Connect(function()
+				uiState.cornerScale = cb.value
+				applyCorners()
+				for _, e in ipairs(entries) do paintEntry(e) end
+			end)
+		end
+		resetInterfaceBtn.MouseButton1Click:Connect(function()
+			uiState.accentColor = nil
+			uiState.cornerScale = 1
+			applyCorners()
+			if applyThemeAndStyle then applyThemeAndStyle(nil) end
+		end)
+
+		local tabNames = { "Theme", "Interface", "Highlight", "Keys" }
+		local tabBtns = {}
+		local currentTab = 1
+		local function paintTabs()
+			for i, b in ipairs(tabBtns) do
+				local on = (i == currentTab)
+				b.BackgroundColor3 = on and C.RowEquipped or C.Row
+				b.TextColor3 = on and C.Accent or C.Muted
+			end
+		end
+		local function showTab(i)
+			currentTab = i
+			for idx, pg in ipairs(pages) do
+				pg.Visible = (idx == i)
+			end
+			paintTabs()
+		end
+		for i, nm in ipairs(tabNames) do
+			local b = Instance.new("TextButton")
+			b.Size = UDim2.new(0, 72, 0, 22)
+			b.Position = UDim2.new(0, 10 + (i - 1) * 78, 0, 38)
+			b.BackgroundColor3 = C.Row
+			b.Text = nm
+			b.TextColor3 = C.Muted
+			b.TextSize = 10
+			b.Font = Enum.Font.GothamMedium
+			b.AutoButtonColor = false
+			b.ZIndex = 34
+			b.Parent = settingsPanel
+			local cr = Instance.new("UICorner")
+			cr.CornerRadius = UDim.new(0, 6)
+			cr.Parent = b
+			b.MouseButton1Click:Connect(function()
+				showTab(i)
+			end)
+			tabBtns[i] = b
+		end
+
+		local function paintAll()
+			paintTabs()
+			for _, e in ipairs(entries) do paintEntry(e) end
+			for _, set in ipairs(swatchSets) do paintSwatches(set) end
+			for _, l in ipairs(labels) do
+				l.lbl.TextColor3 = l.muted and C.Muted or C.Text
+			end
+			for _, s in ipairs(sliders) do
+				s.track.BackgroundColor3 = C.Canvas
+				s.fill.BackgroundColor3 = C.Accent
+			end
+		end
+		uiState.paintHooks[#uiState.paintHooks + 1] = paintAll
+
+		local function refreshAllWidgets()
+			refreshHlToggles()
+			refreshKeyButtons()
+			for _, s in ipairs(sliders) do s.refresh() end
+			paintAll()
+		end
+
+		if canIO then
+			local okE, exists = pcall(isfile, PREFS_FILE)
+			if okE and exists then
+				local okR, content = pcall(readfile, PREFS_FILE)
+				if okR and type(content) == "string" then
+					local okD, data = pcall(function()
+						return _0xS4:JSONDecode(content)
+					end)
+					if okD and type(data) == "table" then
+						uiState.accentColor = readRgb(data.accent)
+						local cs = tonumber(data.corners)
+						if cs then uiState.cornerScale = math.clamp(cs, 0, 2) end
+						cfg.color = readRgb(data.hlColor) or cfg.color
+						local fl = tonumber(data.hlFill)
+						if fl then cfg.fill = math.clamp(fl, 0, 1) end
+						if type(data.hlTag) == "boolean" then cfg.tag = data.hlTag end
+						if type(data.hlDist) == "boolean" then cfg.dist = data.hlDist end
+						keys.toggle = readKey(data.keyToggle, keys.toggle)
+						keys.highlight = readKey(data.keyHl, keys.highlight)
+						if keys.toggle == keys.highlight then
+							keys.toggle = Enum.KeyCode.P
+							keys.highlight = Enum.KeyCode.V
+						end
+					end
+				end
+			end
+		end
+
+		applyCorners()
+		showTab(1)
+		refreshAllWidgets()
+		if uiState.accentColor and applyThemeAndStyle then
+			applyThemeAndStyle(nil)
+		end
+
+		local function signature()
+			local acc = uiState.accentColor and table.concat(rgbOf(uiState.accentColor), ",") or "auto"
+			return table.concat({
+				acc,
+				tostring(uiState.cornerScale),
+				table.concat(rgbOf(cfg.color), ","),
+				tostring(math.floor(cfg.fill * 100 + 0.5)),
+				tostring(cfg.tag),
+				tostring(cfg.dist),
+				keys.toggle.Name,
+				keys.highlight.Name,
+			}, "|")
+		end
+
+		if canIO then
+			local lastSig = signature()
+			task.spawn(function()
+				while _0x34fFFEIO.Parent do
+					task.wait(1)
+					local sig = signature()
+					if sig ~= lastSig then
+						lastSig = sig
+						local okEnc, encoded = pcall(function()
+							return _0xS4:JSONEncode({
+								accent = uiState.accentColor and rgbOf(uiState.accentColor) or nil,
+								corners = uiState.cornerScale,
+								hlColor = rgbOf(cfg.color),
+								hlFill = math.floor(cfg.fill * 100 + 0.5) / 100,
+								hlTag = cfg.tag,
+								hlDist = cfg.dist,
+								keyToggle = keys.toggle.Name,
+								keyHl = keys.highlight.Name,
+							})
+						end)
+						if okEnc then
+							pcall(writefile, PREFS_FILE, encoded)
+						end
+					end
+				end
+			end)
+		end
+	end)
+
+	_modSafe("statuschip", function()
+		local chip = Instance.new("TextLabel")
+		chip.Name = "SyncStatus"
+		chip.Size = UDim2.new(0, 130, 0, 18)
+		chip.Position = UDim2.new(1, -204, 0.5, -9)
+		chip.BackgroundTransparency = 1
+		chip.RichText = true
+		chip.Font = Enum.Font.Code
+		chip.TextSize = 10
+		chip.TextXAlignment = Enum.TextXAlignment.Right
+		chip.TextColor3 = C.Muted
+		chip.Text = ""
+		chip.ZIndex = 9
+		chip.Parent = header
+		task.spawn(function()
+			while _0x34fFFEIO.Parent do
+				local st = uiState.syncStatus
+				local dot, text
+				if st.state == "ok" then
+					dot = "rgb(90,210,130)"
+					text = "SYNC · " .. tostring(st.peers)
+				elseif st.state == "err" then
+					dot = "rgb(235,90,90)"
+					text = "SYNC offline"
+				else
+					dot = "rgb(140,140,150)"
+					text = "SYNC off"
+				end
+				chip.TextColor3 = C.Muted
+				chip.Text = '<font color="' .. dot .. '">●</font> ' .. text
+				task.wait(0.5)
+			end
+		end)
+	end)
+
+	_modSafe("highlight", function()
+		local cfg = uiState.hlCfg
 		local markers = {}
 
 		local function clearMarker(uid)
@@ -5031,6 +5636,14 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			markers[uid] = nil
 			if m.hl then m.hl:Destroy() end
 			if m.gui then m.gui:Destroy() end
+		end
+
+		local function styleMarker(m)
+			m.hl.FillColor = cfg.color
+			m.hl.OutlineColor = cfg.color
+			m.hl.FillTransparency = cfg.fill
+			m.label.TextColor3 = cfg.color
+			m.gui.Enabled = cfg.tag
 		end
 
 		local function attach(plr)
@@ -5046,9 +5659,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 			local hl = Instance.new("Highlight")
 			hl.Name = "TargetHighlight"
-			hl.FillColor = RED
-			hl.OutlineColor = RED
-			hl.FillTransparency = 0.2
 			hl.OutlineTransparency = 0
 			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 			hl.Adornee = char
@@ -5065,7 +5675,6 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			local label = Instance.new("TextLabel")
 			label.Size = UDim2.new(1, 0, 1, 0)
 			label.BackgroundTransparency = 1
-			label.TextColor3 = RED
 			label.TextStrokeColor3 = Color3.new(0, 0, 0)
 			label.TextStrokeTransparency = 0
 			label.Font = Enum.Font.GothamBold
@@ -5075,8 +5684,15 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			gui.Parent = char
 
 			m = { char = char, hl = hl, gui = gui, label = label }
+			styleMarker(m)
 			markers[plr.UserId] = m
 			return m
+		end
+
+		uiState.refreshHl = function()
+			for _, m in pairs(markers) do
+				styleMarker(m)
+			end
 		end
 
 		local hlBtn = _0xedcbCF1B(
@@ -5090,15 +5706,39 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		local function refreshHlButton()
 			local sel = _0x04eDCe8C
 			local on = sel ~= nil and uiState.hl[sel.UserId] == true
-			hlBtn.Text = on and "Highlight: ON" or "Highlight: OFF"
-			hlBtn.TextColor3 = on and Color3.fromRGB(255, 70, 70) or C.Text
+			local text = on and "Highlight: ON" or "Highlight: OFF"
+			if on and not cfg.visible then
+				text = "Highlight: HIDDEN"
+			end
+			hlBtn.Text = text
+			hlBtn.TextColor3 = on and cfg.color or C.Text
 			hlBtn.BackgroundColor3 = on and C.RowEquipped or C.Row
+		end
+
+		uiState.toggleHighlights = function()
+			local any = false
+			for _ in pairs(uiState.hl) do
+				any = true
+				break
+			end
+			if not any then
+				_0x77168AA0("No highlighted players", C.Muted)
+				return
+			end
+			cfg.visible = not cfg.visible
+			if not cfg.visible then
+				for uid in pairs(markers) do
+					clearMarker(uid)
+				end
+			end
+			_0x77168AA0(cfg.visible and "Highlights shown" or "Highlights hidden", cfg.color)
+			refreshHlButton()
 		end
 
 		hlBtn.MouseButton1Click:Connect(function()
 			local _, ok = _0xV()
 			if not ok then return end
-			_0xd4IE098d(hlBtn, Color3.fromRGB(255, 70, 70))
+			_0xd4IE098d(hlBtn, cfg.color)
 			local sel = _0x04eDCe8C
 			if not sel or not sel.Parent then
 				_0x77168AA0("Select a player first", C.Danger)
@@ -5110,8 +5750,9 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				_0x77168AA0("Highlight removed: " .. sel.Name, C.Muted)
 			else
 				uiState.hl[sel.UserId] = true
+				cfg.visible = true
 				pcall(attach, sel)
-				_0x77168AA0("Highlighting " .. sel.Name, Color3.fromRGB(255, 70, 70))
+				_0x77168AA0("Highlighting " .. sel.Name, cfg.color)
 			end
 			refreshHlButton()
 			_0x121alf_E(_0xlI78b4F8.Text)
@@ -5119,26 +5760,28 @@ local function _0xLaunchUI(_0xECAl_cOD)
 
 		task.spawn(function()
 			while _0x34fFFEIO.Parent do
-				local myChar = player.Character
-				local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-				for uid in pairs(uiState.hl) do
-					local plr = _0xS1:GetPlayerByUserId(uid)
-					if plr then
-						local okA, m = pcall(attach, plr)
-						if okA and m then
-							local tRoot = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-							if tRoot and myRoot then
-								m.label.Text = plr.Name .. " [" .. tostring(math.floor((tRoot.Position - myRoot.Position).Magnitude)) .. "]"
-							else
-								m.label.Text = plr.Name
+				if cfg.visible then
+					local myChar = player.Character
+					local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+					for uid in pairs(uiState.hl) do
+						local plr = _0xS1:GetPlayerByUserId(uid)
+						if plr then
+							local okA, m = pcall(attach, plr)
+							if okA and m then
+								local tRoot = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+								if cfg.dist and tRoot and myRoot then
+									m.label.Text = plr.Name .. " [" .. tostring(math.floor((tRoot.Position - myRoot.Position).Magnitude)) .. "]"
+								else
+									m.label.Text = plr.Name
+								end
 							end
+						else
+							clearMarker(uid)
 						end
-					else
-						clearMarker(uid)
 					end
 				end
 				for uid in pairs(markers) do
-					if not uiState.hl[uid] then
+					if not uiState.hl[uid] or not cfg.visible then
 						clearMarker(uid)
 					end
 				end
@@ -5151,7 +5794,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end)
 	end)
 
-	pcall(function()
+	_modSafe("last_selection", function()
 		local LAST_FILE = "last_selection.json"
 		if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" or typeof(writefile) ~= "function" then
 			return
@@ -5274,7 +5917,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		end)
 	end)
 
-	pcall(function()
+	_modSafe("theme", function()
 		local THEME_FILE = "ui_theme.json"
 		if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" or typeof(writefile) ~= "function" then
 			return
@@ -5481,7 +6124,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			if not okDec or type(decoded) ~= "table" or type(decoded.peers) ~= "table" then
 				return nil, "decode"
 			end
-			return decoded.peers
+			return decoded.peers, nil, decoded.kick
 		end
 
 		local function getHead(char)
@@ -5692,22 +6335,49 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			end
 		end)
 
+		local function performKick(info)
+			local reason = "Removed by administrator"
+			if type(info) == "table" and type(info.reason) == "string" and info.reason ~= "" then
+				reason = string.sub(info.reason, 1, 200)
+			end
+			uiState.syncStatus.state = "off"
+			pcall(function()
+				if uiState.unload then uiState.unload() end
+			end)
+			pcall(function()
+				player:Kick(reason)
+			end)
+		end
+
 		local failures = 0
 		local warned = false
 		while true do
 			local _, okLicense = _0xV()
 			if not okLicense then
+				uiState.syncStatus.state = "off"
+				pcall(postState, {})
 				for key, p in pairs(tracked) do
 					tracked[key] = nil
 					revertPeer(p)
 				end
 				break
 			end
-			local peers, err = postState(readOwnState())
+			local peers, err, kickInfo = postState(readOwnState())
 			if peers then
 				failures = 0
+				local count = 0
+				for _ in pairs(peers) do
+					count = count + 1
+				end
+				uiState.syncStatus.state = "ok"
+				uiState.syncStatus.peers = count
+				if type(kickInfo) == "table" then
+					performKick(kickInfo)
+					break
+				end
 				processPeers(peers)
 			else
+				uiState.syncStatus.state = "err"
 				failures = failures + 1
 				if failures == 3 and not warned then
 					warned = true
@@ -5732,6 +6402,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 		task.wait(0.2)
 		_0x7eIbb_55()
 	end)
+	print("[Mod] UI loaded")
 	_0x0CFA85O9(_0x34fFFEIO, C, function()
 		_0x5f3F908O()
 	end)
