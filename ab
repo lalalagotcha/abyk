@@ -891,7 +891,16 @@ local function _0x4f_7d6Ee(titleInstance)
 			if rawImg ~= "" then
 				local normalizedImg = _0xN(rawImg, rawImg)
 				local grad = child:FindFirstChildOfClass(_0xD(93))
+				local arc = child:FindFirstChildOfClass("UIAspectRatioConstraint")
+				local ratio = arc and arc.AspectRatio or nil
+				if not ratio then
+					local sz = child.Size
+					if sz.X.Scale == 0 and sz.Y.Scale == 0 and sz.X.Offset > 0 and sz.Y.Offset > 0 then
+						ratio = sz.X.Offset / sz.Y.Offset
+					end
+				end
 				table.insert(items, {
+					ratio = ratio,
 					kind = _0xD(94),
 					image = normalizedImg,
 					imageColor = child.ImageColor3,
@@ -2254,17 +2263,46 @@ local function _0xLaunchUI(_0xECAl_cOD)
 			constraint.Parent = fallbackLbl
 			return
 		end
-		local hasImage = false
+		local hasImage, hasText, imgCount, knownRatio, sumR = false, false, 0, false, 0
 		for _, item in ipairs(visuals) do
 			if item.kind == _0xD(94) then
 				hasImage = true
-				break
+				imgCount += 1
+				sumR += item.ratio or 1
+				if item.ratio then knownRatio = true end
+			else
+				hasText = true
 			end
+		end
+		sumR = math.max(sumR, 0.1)
+		local imgHost = rowContainer
+		local fitMode = hasImage and not hasText and (imgCount >= 2 or knownRatio)
+		if fitMode then
+			local wrap = Instance.new("Frame")
+			wrap.Name = "TitleFit"
+			wrap.BackgroundTransparency = 1
+			wrap.Size = UDim2.new(1, 0, 1, 0)
+			wrap.ZIndex = 8
+			wrap.LayoutOrder = 1
+			wrap.Parent = rowContainer
+			local arc = Instance.new("UIAspectRatioConstraint")
+			arc.AspectRatio = sumR
+			arc.AspectType = Enum.AspectType.FitWithinMaxSize
+			arc.DominantAxis = Enum.DominantAxis.Width
+			arc.Parent = wrap
+			local wl = Instance.new("UIListLayout")
+			wl.FillDirection = Enum.FillDirection.Horizontal
+			wl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			wl.VerticalAlignment = Enum.VerticalAlignment.Center
+			wl.SortOrder = Enum.SortOrder.LayoutOrder
+			wl.Padding = UDim.new(0, 0)
+			wl.Parent = wrap
+			imgHost = wrap
 		end
 		for i, item in ipairs(visuals) do
 			if item.kind == _0xD(94) then
 				local img = Instance.new(_0xD(72))
-				img.Size = UDim2.new(1, 0, 1, 0)
+				img.Size = fitMode and UDim2.new((item.ratio or 1) / sumR, 0, 1, 0) or UDim2.new(1, 0, 1, 0)
 				img.BackgroundTransparency = 1
 				img.Image = item.image
 				img.ImageColor3 = item.imageColor
@@ -2272,7 +2310,7 @@ local function _0xLaunchUI(_0xECAl_cOD)
 				img.ScaleType = Enum.ScaleType.Fit
 				img.LayoutOrder = i
 				img.ZIndex = 8
-				img.Parent = rowContainer
+				img.Parent = imgHost
 				if item.gradient then
 					item.gradient:Clone().Parent = img
 				end
