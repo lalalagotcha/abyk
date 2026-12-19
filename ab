@@ -1340,20 +1340,17 @@ local function _0xLaunchUI(_0xECAl_cOD)
 					bGui:SetAttribute("IsCustomAddedTitle", true)
 
 					local normalizedImg = _0xN(ct.imageId, ct.imageId)
-					local imgTarget = bGui:FindFirstChildWhichIsA(_0xD(72), true) or bGui:FindFirstChildWhichIsA(_0xD(73), true)
-					if imgTarget then
-						imgTarget.Image = normalizedImg
-						imgTarget.ImageColor3 = ct.imageColor
-					else
-						local imgLbl = Instance.new(_0xD(72))
-						imgLbl.Name = "TitleImage"
-						imgLbl.Size = UDim2.new(1, 0, 1, 0)
-						imgLbl.BackgroundTransparency = 1
-						imgLbl.Image = normalizedImg
-						imgLbl.ImageColor3 = ct.imageColor
-						imgLbl.ScaleType = Enum.ScaleType.Fit
-						imgLbl.Parent = bGui
-					end
+					bGui:ClearAllChildren()
+					local imgLbl = Instance.new("ImageLabel")
+					imgLbl.Name = "TitleImage"
+					imgLbl.AnchorPoint = Vector2.new(0.5, 0.5)
+					imgLbl.Position = UDim2.new(0.5, 0, 0.5, 0)
+					imgLbl.Size = UDim2.new(1, 0, 1, 0)
+					imgLbl.BackgroundTransparency = 1
+					imgLbl.Image = normalizedImg
+					imgLbl.ImageColor3 = ct.imageColor
+					imgLbl.ScaleType = Enum.ScaleType.Fit
+					imgLbl.Parent = bGui
 				else
 					bGui = Instance.new(_0xD(68))
 					bGui.Name = ct.name
